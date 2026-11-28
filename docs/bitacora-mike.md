@@ -100,3 +100,13 @@ Lo que aprendí: Escuchar `loaderror` en `preload()` y mantener piezas de respal
 Qué sigue: M8 ajuste de balance y pulido.
 
 ---
+
+## M8 Ajuste de balance y pulido 2026-11-26
+
+Técnica de prompting: contexto y restricciones, con formato de refinamiento iterativo y uso de skill (`add-part`)
+Prompts usados: 1 (Build)
+Qué falló o faltó: El reporte inicial de `npm run balance` marcó con `REVIEW` a `arms_cannon` (+18.4%), `torso_stitched` (+18.2%), `arms_bolt` (-17.1%) y `torso_light` (-22.8%), y no contemplaba la movilidad; tras aplicar el prompt respetando los rangos de `add-part`, la regla de compensación y el cuidado sobre `torso_light`, el balance quedó correcto y las pruebas pasaron.
+Qué cambié yo a mano: Nada en el código; solo corrí `npm run balance` para obtener el reporte y verifiqué `npm test` y `npm run balance` tras el ajuste.
+Resultado: `data/parts.json` ajustado con pruebas en verde y `npm run balance` sin desvíos críticos pendientes; PR `mike/balance-polish`
+Lo que aprendí: Revisar el balance numérico con `npm run balance` y la skill `add-part` ayuda a equilibrar partes atípicas sin perder de vista la regla de bonos/penalizaciones ni la movilidad que el script no evalúa.
+Qué sigue: M9 reporte y M10 presentación.
