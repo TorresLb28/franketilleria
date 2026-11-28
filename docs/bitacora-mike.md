@@ -88,3 +88,15 @@ Lo que aprendí: Presentar las reglas de movimiento (8 s), ataque (15 s), viento
 Qué sigue: M7 sprites finales y carga de texturas.
 
 ---
+
+## M7 Sprites finales y carga de texturas 2026-11-26
+
+Técnica de prompting: contexto y restricciones, con formato de refinamiento iterativo
+Prompts usados: 1 (Build)
+Qué falló o faltó: Los PNG aún no estaban listos porque los sprites en pixel art se delegaron a Ale Chacon; el juego siguió funcionando con los rectángulos de respaldo gracias al listener `loaderror` y al `console.warn`.
+Qué cambié yo a mano: Delegué el dibujo de los sprites a Ale Chacon y dejé lista la carpeta `public/assets/sprites/` para que cuando se agreguen los PNG se carguen sin modificar código.
+Resultado: Precarga desde `data/parts.json` con manejo de `loaderror` en `src/scenes/BootScene.js` y carpeta `public/assets/sprites/` preparada; lint y build en verde; PR `mike/sprites`
+Lo que aprendí: Escuchar `loaderror` en `preload()` y mantener piezas de respaldo desacopla el avance de código de la entrega de arte y permite sumar los PNG después sin cambios adicionales.
+Qué sigue: M8 ajuste de balance y pulido.
+
+---
