@@ -106,6 +106,13 @@ export class BattleScene extends Phaser.Scene {
   }
 
   create() {
+    const cannon = weaponsData.cannon;
+
+    if (!cannon) {
+      throw new Error('Unknown weapon: cannon');
+    }
+
+    this.weapon = cannon;
     this.cameras.main.setBackgroundColor(COLORS.skyTop);
     this.background = createBackground(this);
     this.terrain = new Terrain(this);
@@ -143,6 +150,15 @@ export class BattleScene extends Phaser.Scene {
     for (const fighter of this.fighters) {
       fighter.body.setDepth(DEPTHS.fighter);
     }
+    this.activeFighter = this.fighters[0];
+
+    this.faceRivals();
+    this.rebuildTurns();
+    this.beginTurn();
+
+    this.faceRivals();
+    this.rebuildTurns();
+    this.beginTurn();
 
     this.faceRivals();
     this.rebuildTurns();
@@ -342,6 +358,26 @@ export class BattleScene extends Phaser.Scene {
         this.cancelCharge();
         this.finishTurn();
       }
+    } else if (this.phase === PHASE.ATTACK) {
+      this.attackRemaining = Math.max(0, this.attackRemaining - dt);
+      if (this.attackRemaining === 0) {
+        this.cancelCharge();
+        this.finishTurn();
+      }
+    } else if (!this.hasFired && !this.projectile) {
+      this.attackRemaining = Math.max(0, this.attackRemaining - dt);
+    }
+
+    if (!this.canAim && this.isCharging) {
+      this.isCharging = false;
+      this.chargeElapsed = 0;
+    }
+
+    this.updateFighters(delta);
+    this.checkWaterDeaths();
+
+    if (this.canAim) {
+      this.updateAim(dt);
     }
 
     this.updateFighters(delta);
@@ -569,6 +605,57 @@ export class BattleScene extends Phaser.Scene {
     if (this.resultShown) {
       return;
     }
+  }
+
+  checkWaterDeaths() {
+    if (this.phase === PHASE.END) {
+      return;
+    }
+
+    let someoneDrowned = false;
+
+    for (const fighter of this.fighters) {
+      if (!fighter.alive || fighter.y < WATER_LEVEL) {
+        continue;
+      }
+
+      fighter.hp = 0;
+      fighter.alive = false;
+      someoneDrowned = true;
+      this.showFloatingText(fighter, '¡Agua!', DAMAGE_TEXT.waterColor);
+    }
+
+    if (someoneDrowned && (this.phase === PHASE.MOVE || this.phase === PHASE.ATTACK)) {
+      this.finishTurn();
+    }
+  }
+
+  updateAim(dt) {
+    const pointer = this.input.activePointer;
+    const origins = { x: this.activeFighter.x, y: this.activeFighter.y - this.activeFighter.height };
+
+    if (this.lastPointerX !== pointer.x || this.lastPointerY !== pointer.y) {
+      this.activeFighter.face(pointer.x >= origins.x ? 1 : -1);
+      const deltaX = Math.abs(pointer.x - origins.x);
+      const deltaY = origins.y - pointer.y;
+      this.aimDegrees = clampAim(Phaser.Math.RadToDeg(Math.atan2(deltaY, deltaX)));
+      this.lastPointerX = pointer.x;
+      this.lastPointerY = pointer.y;
+    }
+
+    const elevationAxis = (this.cursors.up.isDown ? 1 : 0) - (this.cursors.down.isDown ? 1 : 0);
+    if (elevationAxis !== 0) {
+      this.aimDegrees = clampAim(
+        this.aimDegrees + elevationAxis * AIM.speedDegreesPerSecond * dt
+      );
+      this.lastPointerX = pointer.x;
+      this.lastPointerY = pointer.y;
+    }
+
+    if (this.isCharging) {
+      this.chargeElapsed = Math.min(POWER_CHARGE_TIME, this.chargeElapsed + dt);
+    }
+  }
 
     this.resultShown = true;
     this.phase = PHASE.END;
