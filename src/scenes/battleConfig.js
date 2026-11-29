@@ -1,0 +1,152 @@
+export const WORLD_WIDTH = 1280;
+export const WORLD_HEIGHT = 720;
+export const WATER_LEVEL = 680;
+
+export const COLORS = Object.freeze({
+  skyTop: '#171026',
+  skyBottom: '#4B2D7A',
+  moonGlow: '#FFF3A0',
+  moon: '#F5E663',
+  glowFade: 'rgba(0, 0, 0, 0)',
+  castle: '#4A356E',
+  castleHighlight: '#6A4F9B',
+  window: '#F5E663',
+  cloudFar: '#3D2B63',
+  cloudNear: '#5D3F86',
+  rain: 'rgba(190, 170, 230, 0.22)',
+  water: '#203D63',
+  waterHighlight: '#5FBF6B',
+  soil: '#3B2A5A',
+  grass: '#5FBF6B'
+});
+
+export const TERRAIN = Object.freeze({
+  baseY: 480,
+  grassDepth: 6,
+  waveA: Object.freeze({ amplitude: 60, frequency: 0.004 }),
+  waveB: Object.freeze({ amplitude: 25, frequency: 0.011, phase: 1 })
+});
+
+export const TEXTURE_KEYS = Object.freeze({
+  sky: 'battle-sky',
+  castle: 'battle-castle',
+  cloudsFar: 'battle-clouds-far',
+  cloudsNear: 'battle-clouds-near',
+  terrain: 'battle-terrain'
+});
+
+export const CASTLE = Object.freeze({
+  x: 770,
+  baseY: 520,
+  width: 420,
+  keepWidth: 180,
+  keepHeight: 190,
+  towerWidth: 74,
+  towerHeight: 250,
+  roofHeight: 56,
+  roofOverhang: 10,
+  battlement: 16,
+  highlightHeight: 6,
+  windowWidth: 14,
+  windowHeight: 24,
+  windowSpacingXFactor: 2.4,
+  windowSpacingYFactor: 2.2,
+  towerWindowX: 28,
+  towerWindowY: 70,
+  towerWindowColumns: 2,
+  towerWindowRows: 4,
+  keepWindowX: 42,
+  keepWindowY: 62,
+  keepWindowColumns: 4,
+  keepWindowRows: 3
+});
+
+export const CLOUD_LOBES = Object.freeze([
+  Object.freeze([0, 0, 1]),
+  Object.freeze([0.8, -0.3, 0.75]),
+  Object.freeze([-0.8, 0.1, 0.65])
+]);
+
+export const CLOUD_SHAPE = Object.freeze({
+  phaseStep: 2.7,
+  hashStep: 37,
+  percentDivisor: 100,
+  jitter: 36,
+  centerRatio: 0.35,
+  spreadRatio: 30,
+  radiusBase: 26,
+  radiusStep: 17,
+  radiusRange: 28
+});
+
+export const CLOUDS = Object.freeze({
+  far: Object.freeze({
+    key: TEXTURE_KEYS.cloudsFar,
+    width: 640,
+    height: 170,
+    y: 60,
+    alpha: 0.55,
+    speed: 6,
+    count: 9,
+    color: COLORS.cloudFar
+  }),
+  near: Object.freeze({
+    key: TEXTURE_KEYS.cloudsNear,
+    width: 760,
+    height: 210,
+    y: 170,
+    alpha: 0.7,
+    speed: 12,
+    count: 7,
+    color: COLORS.cloudNear
+  })
+});
+
+export const STORM = Object.freeze({
+  moonX: 1010,
+  moonY: 120,
+  moonRadius: 42,
+  glowRadius: 110
+});
+
+export const LIGHTNING = Object.freeze({
+  minDelayMs: 6000,
+  maxDelayMs: 10000,
+  durationMs: 80,
+  alpha: 0.22,
+  color: 0xffffff
+});
+
+export const RAIN = Object.freeze({
+  count: 120,
+  lineWidth: 1,
+  xStep: 97,
+  xOffset: 31,
+  yStep: 53,
+  yOffset: 17,
+  slantX: 6,
+  slantY: 18
+});
+
+export const WATER = Object.freeze({
+  lineWidth: 2,
+  waveStep: 16,
+  waveFrequency: 0.05,
+  waveAmplitude: 3
+});
+
+export const BACKGROUND_SCROLL = Object.freeze({
+  sky: 0,
+  castle: 0.2,
+  farClouds: 0.4,
+  nearClouds: 0.7
+});
+
+export const DEPTHS = Object.freeze({
+  sky: -40,
+  castle: -30,
+  farClouds: -20,
+  nearClouds: -10,
+  lightning: -5,
+  terrain: 0
+});
