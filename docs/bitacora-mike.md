@@ -99,6 +99,16 @@ Resultado: Precarga desde `data/parts.json` con manejo de `loaderror` en `src/sc
 Lo que aprendí: Escuchar `loaderror` en `preload()` y mantener piezas de respaldo desacopla el avance de código de la entrega de arte y permite sumar los PNG después sin cambios adicionales.
 Qué sigue: M8 ajuste de balance y pulido.
 
+## M7 Sprites finales y carga de texturas (prueba con PNG) 2026-11-26
+
+Técnica de prompting: contexto y restricciones, con formato de refinamiento iterativo
+Prompts usados: 1 (Build) en la implementación base (sin cambios de código al entrar los PNG)
+Qué falló o faltó: En la primera pasada los PNG todavía no existían y se usaban rectángulos de respaldo con aviso de `loaderror`; ya con los archivos PNG colocados en `public/assets/sprites/`, se probó de nuevo y las texturas cargaron correctamente en lugar de los respaldos.
+Qué cambié yo a mano: Coloqué los sprites PNG en `public/assets/sprites/` y verifiqué en el juego que las piezas se cargan y encajan con los sprites reales.
+Resultado: Carga de sprites PNG probada y funcionando en `BootScene` y `createCreatureView` sin modificar código adicional; PR `mike/sprites`
+Lo que aprendí: Dejar lista la precarga con respaldo desde el inicio permite incorporar los PNG finales y validar el resultado visual sin rehacer la lógica de carga.
+Qué sigue: Cierre del proyecto, QA, reporte y presentación.
+
 ---
 
 ## M8 Ajuste de balance y pulido 2026-11-26
