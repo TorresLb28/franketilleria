@@ -1,23 +1,52 @@
 ﻿import { SPEED_FACTOR, TURN } from '../core/constants.js';
+import { createCreatureView, setFacing } from '../ui/creatureView.js';
 import { GRAVITY, MAX_STEP_UP } from './battleConfig.js';
 
 const WIDTH = 32;
 const HEIGHT = 96;
-const COLOR = 0x7b4fbf;
+
+export function distanceToFighterBody(fighter, impact) {
+  const left = fighter.x - fighter.width / 2;
+  const right = fighter.x + fighter.width / 2;
+  const top = fighter.y - fighter.height;
+  const bottom = fighter.y;
+  const nearestX = Math.min(right, Math.max(left, impact.x));
+  const nearestY = Math.min(bottom, Math.max(top, impact.y));
+
+  return Math.hypot(nearestX - impact.x, nearestY - impact.y);
+}
 
 export class Fighter {
-  constructor(scene, { x, y, stats, facing = 1 }) {
+  constructor(scene, { x, y, name, stats, parts, weapon, facing = 1 }) {
     this.scene = scene;
     this.x = x;
     this.y = y;
+    this.name = name;
     this.stats = stats;
-    this.facing = facing === -1 ? -1 : 1;
+    this.parts = parts;
+    this.weapon = weapon;
+    this.maxHp = stats.hp;
+    this.hp = stats.hp;
+    this.alive = stats.hp > 0;
     this.vy = 0;
     this.onGround = false;
     this.moveTimeRemaining = TURN.moveSeconds;
     this.width = WIDTH;
     this.height = HEIGHT;
-    this.body = scene.add.rectangle(x, y - HEIGHT / 2, WIDTH, HEIGHT, COLOR);
+    this.body = createCreatureView(scene, parts, x, y);
+    this.facing = 0;
+    this.face(facing);
+  }
+
+  face(direction) {
+    const nextFacing = direction === -1 ? -1 : 1;
+
+    if (this.facing === nextFacing) {
+      return;
+    }
+
+    this.facing = nextFacing;
+    setFacing(this.body, nextFacing);
   }
 
   update(delta, input, terrain) {
@@ -53,7 +82,7 @@ export class Fighter {
       return;
     }
 
-    this.facing = axis;
+    this.face(axis);
     const moveDt = Math.min(dt, this.moveTimeRemaining);
     const speed = this.stats.mobility * SPEED_FACTOR;
     const distance = axis * speed * moveDt;
@@ -100,6 +129,6 @@ export class Fighter {
   }
 
   syncBody() {
-    this.body.setPosition(this.x, this.y - this.height / 2);
+    this.body.setPosition(this.x, this.y);
   }
 }
