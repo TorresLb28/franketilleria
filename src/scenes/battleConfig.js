@@ -1,4 +1,4 @@
-export const WORLD_WIDTH = 1280;
+﻿export const WORLD_WIDTH = 1280;
 export const WORLD_HEIGHT = 720;
 export const WATER_LEVEL = 680;
 
@@ -148,5 +148,10 @@ export const DEPTHS = Object.freeze({
   farClouds: -20,
   nearClouds: -10,
   lightning: -5,
-  terrain: 0
+  terrain: 0,
+  fighter: 10,
+  ui: 20
 });
+
+export const GRAVITY = 900;
+export const MAX_STEP_UP = 8;
