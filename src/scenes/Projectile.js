@@ -1,6 +1,8 @@
 import {
+  BOUNCE,
   DEPTHS,
   GRAVITY,
+  GRENADE_FUSE,
   PROJECTILE,
   WIND_ACCEL,
   WORLD_HEIGHT,
@@ -24,6 +26,8 @@ export class Projectile {
     this.weapon = weapon;
     this.targets = targets;
     this.owner = owner;
+    this.bouncesRemaining = weapon.bounces ?? 0;
+    this.hasTimedFuse = this.bouncesRemaining > 0;
     this.age = 0;
     this.hasExploded = false;
     this.isDestroyed = false;
@@ -38,6 +42,11 @@ export class Projectile {
 
     const dt = delta / 1000;
     this.age += dt;
+
+    if (this.hasTimedFuse && this.age >= GRENADE_FUSE) {
+      return this.explodeAt(this.createImpact(this.x, this.y));
+    }
+
     this.vy += GRAVITY * this.weapon.gravity * dt;
     this.vx += wind * WIND_ACCEL * this.weapon.windFactor * dt;
 
@@ -55,8 +64,12 @@ export class Projectile {
       if (impact) {
         this.x = sampleX;
         this.y = sampleY;
-        this.explode();
-        return impact;
+
+        if (this.bounce(impact, terrain)) {
+          return null;
+        }
+
+        return this.explodeAt(impact);
       }
     }
 
@@ -66,23 +79,24 @@ export class Projectile {
     return null;
   }
 
-  createImpact(x, y, outOfBounds = false) {
+  createImpact(x, y, { outOfBounds = false, terrain = false } = {}) {
     return {
       x,
       y,
       weapon: this.weapon,
-      ...(outOfBounds ? { outOfBounds: true } : {})
+      ...(outOfBounds ? { outOfBounds: true } : {}),
+      ...(terrain ? { terrain: true } : {})
     };
   }
 
   getImpact(x, y, terrain) {
     if (x < 0 || x >= WORLD_WIDTH || y < 0 || y >= WORLD_HEIGHT) {
       const point = clampToWorld(x, y);
-      return this.createImpact(point.x, point.y, true);
+      return this.createImpact(point.x, point.y, { outOfBounds: true });
     }
 
     if (terrain.isSolid(x, y)) {
-      return this.createImpact(x, y);
+      return this.createImpact(x, y, { terrain: true });
     }
 
     for (const target of this.targets) {
@@ -106,7 +120,35 @@ export class Projectile {
     this.body.setPosition(this.x, this.y);
   }
 
+  bounce(impact, terrain) {
+    if (!impact.terrain || this.bouncesRemaining <= 0) {
+      return false;
+    }
+
+    this.bouncesRemaining -= 1;
+    this.vy = -this.vy * BOUNCE.verticalFactor;
+    this.vx *= BOUNCE.horizontalFactor;
+    this.y = terrain.surfaceY(this.x) - PROJECTILE.radius - BOUNCE.clearance;
+    this.syncBody();
+    return true;
+  }
+
+  explodeAt(impact) {
+    if (this.hasExploded) {
+      return null;
+    }
+
+    this.x = impact.x;
+    this.y = impact.y;
+    this.explode();
+    return impact;
+  }
+
   explode() {
+    if (this.hasExploded) {
+      return;
+    }
+
     this.hasExploded = true;
     this.destroy();
   }

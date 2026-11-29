@@ -94,3 +94,33 @@ Qué cambié yo a mano: pedí que `init(data)` leyera `data.players` con dos ros
 Resultado: `src/scenes/BattleScene.js` quedó integrado con las cuatro fases, el evento `"explode"`, el daño real y la pantalla final D7 como overlay con ganador o empate y regreso al Laboratorio; `src/scenes/Fighter.js` usa las piezas del laboratorio; `src/scenes/battleConfig.js` recibió las constantes de texto de daño y de pantalla final. Decisión clave: reconstruyo `TurnManager` con la lista rotada desde el atacante para que `next()` salte al siguiente combatiente vivo sin repetir reglas de turno en la escena. `npm run lint`, `npm test` (53/53) y `npm run build` en verde; el build solo mostró el aviso conocido de chunk mayor a 1500 kB.
 Lo que aprendí: delegar las fórmulas a `core` y dejar que la escena solo entregue distancias y lea estados evita que el HUD, la física y el daño contradigan al mismo turno; rotar la lista antes de crear `TurnManager` conserva el orden alternado incluso cuando el atacante queda fuera.
 Qué sigue: probar manualmente una partida completa en el navegador y revisar el rebote de la granada, que `Projectile` todavía no aplica.
+
+---
+
+## D7 Pantalla de resultado con botón 2026-11-29
+
+Técnica de prompting: modo Build con restricciones estrictas de archivo, inspección previa del código y recuperación desde Git. Antes de editar pedí analizar `BattleScene.js`, `TurnManager` y la transición al Laboratorio para no inventar APIs ni tocar escenas compartidas.
+Prompts usados: 1 (Plan, solo lectura) para ubicar `isOver`, `winner`, `isDraw` y la limpieza; 1 (Build) para implementar el panel, el botón y las guardas; 1 (Build) para registrar esta iteración en la bitácora.
+Qué falló o faltaba: la rama de trabajo estaba en un estado D3 y no contenía el D4/D5/D6 integrado, aunque existía en el commit `9249cf7` de `debanhi/integration`; además, el overlay anterior solo mostraba un texto para volver, sin botón ni protección contra creación repetida, y el listener global de puntero podía duplicar la salida.
+Qué cambié yo a mano: recuperé desde Git `src/scenes/Fighter.js`, `src/scenes/Hud.js`, `src/scenes/Projectile.js`, `src/scenes/battleConfig.js` y esta bitácora para conservar las iteraciones previas. Después edité solo `src/scenes/BattleScene.js`: `showFinalScreen()` usa `resultShown` como guardia, lee `turns.isDraw` para «¡Empate!» y `turns.winner.name` para «¡Ganó <nombre>!», y crea un botón «Volver al laboratorio» que llama a `returnToLab()`. Añadí `isLeaving` para no iniciar la escena dos veces, corté `update()` y `checkWaterDeaths()` en `PHASE.END` y desregistré en `shutdown` los listeners de ENTER, Espacio, `explode` y del botón. No creé `ResultScene.js` ni modifiqué `src/main.js`.
+Resultado: el fin de combate detectado por `turns.isOver` muestra un panel semitransparente con el resultado real y un botón que vuelve a la escena Lab existente; la partida deja de avanzar y el panel no se recrea. Decisión clave: el botón vive dentro de `BattleScene` porque `src/main.js` solo registra Boot, Controls, Lab y Battle, y tocar ese archivo compartido habría afectado a todo el equipo. Verifiqué `npm run lint` limpio, `npm test` 53/53, `npm run build` correcto con el aviso conocido de chunk mayor a 1500 kB y `git diff --check` sin avisos.
+Lo que aprendí: antes de dar por cierta una iteración hay que comprobar el árbol de trabajo real, porque una rama puede no contener commits ya hechos; recuperar la base desde Git es más seguro que reescribir mecánicas probadas. También aprendí que una guardia de salida (`isLeaving`) evita el doble `scene.start` cuando varios controles pueden disparar la misma transición.
+Qué sigue: probar manualmente el clic del botón en el navegador con un empate y con un ganador real del Lab, y revisar que no queden timers de Phaser pendientes en escenas vecinas.
+
+---
+
+## D8 Comportamiento de granada y rayo 2026-11-29
+
+Técnica de prompting: modo Build con contexto y restricciones estrictas de archivos; antes de editar pedí revisar el código existente y detectar que la rama estaba en D3. Pregunté una única duda sobre la base a recuperar y el usuario aprobó traer `Fighter.js` y `Hud.js` desde D7 además de los tres archivos permitidos.
+
+Prompts usados: 1 (Build) con los requisitos de `weapon.gravity`, `weapon.windFactor`, rebotes, espoleta y guardia anti doble explosión; 1 (Build) para registrar esta entrada en la bitácora.
+
+Qué falló o faltaba: `debanhi/weapons` no contenía `Projectile.js` ni el daño/turnos de D6, aunque estaban en el commit `e81e51a` de `debanhi/results`; además, el proyectil heredado solo explotaba al primer contacto, así que la granada no rebotaba ni expiraba y el rayo no se distinguía del cañón más que por sus datos.
+
+Qué cambié yo a mano: recuperé desde Git los cinco archivos de escena de D7 para no reescribir mecánicas probadas. En `battleConfig.js` añadí `GRENADE_FUSE = 3` y el objeto `BOUNCE` con los factores `0.6` y `0.8`. En `Projectile.js` guardé `weapon.bounces`, tracé el tipo de impacto para saber si fue terreno, implementé `bounce()` (invierte `vy` con factor `0.6`, reduce `vx` a `0.8`, descuenta un rebote y separa el cuerpo de la superficie) y `explodeAt()` con guardia de `hasExploded` para que una granada nunca explote dos veces. Decisión clave: usé `bounces > 0` como único disparador genérico de rebote y espoleta, sin escribir `cannon`, `grenade` ni `bolt` en la lógica. `BattleScene.js` conservó intacto el evento `"explode"` hacia `calcDamage` y la vida de D6.
+
+Resultado: las tres armas funcionan con los valores de `data/weapons.json`: cañón y rayo explotan al primer contacto, el rayo cae poco e ignora el viento, y la granada rebota dos veces y vence a los 3 s. Probé con arneses temporales fuera del repo tres criaturas armadas desde el Laboratorio (`arms_cannon`, `arms_grenade`, `arms_bolt`), verificando factores de rebote, espoleta, daño positivo y una sola explosión. `npm run lint`, `npm test` (53/53), `npm run build` y `git diff --check` en verde; el build solo mostró el aviso conocido de chunk mayor a 1500 kB.
+
+Lo que aprendí: cuando una mecánica debe salir de los datos, conviene buscar un campo existente que represente la diferencia —aquí `bounces`— en lugar de crear una tabla de nombres en código. Una guardia en el punto de explosión protege tanto al proyectil como al daño de D6, aunque lleguen impactos por rebote, espoleta o fuera de límites.
+
+Qué sigue: probar manualmente en el navegador un turno con cada arma desde el Laboratorio y revisar la interacción de los rebotes con el terreno real, no solo con el terreno plano del arnés.

@@ -180,6 +180,14 @@ export const PROJECTILE = Object.freeze({
   color: 0xfff3a0
 });
 
+export const GRENADE_FUSE = 3;
+
+export const BOUNCE = Object.freeze({
+  verticalFactor: 0.6,
+  horizontalFactor: 0.8,
+  clearance: 1
+});
+
 export const POWER_BAR = Object.freeze({
   x: 640,
   y: 166,
