@@ -109,4 +109,16 @@ Qué falló o faltó: El reporte inicial de `npm run balance` marcó con `REVIEW
 Qué cambié yo a mano: Nada en el código; solo corrí `npm run balance` para obtener el reporte y verifiqué `npm test` y `npm run balance` tras el ajuste.
 Resultado: `data/parts.json` ajustado con pruebas en verde y `npm run balance` sin desvíos críticos pendientes; PR `mike/balance-polish`
 Lo que aprendí: Revisar el balance numérico con `npm run balance` y la skill `add-part` ayuda a equilibrar partes atípicas sin perder de vista la regla de bonos/penalizaciones ni la movilidad que el script no evalúa.
-Qué sigue: M9 reporte y M10 presentación.
+Qué sigue: C1 Pantalla de titulo
+
+---
+
+## C1 Pantalla de título 2026-11-26
+
+Técnica de prompting: contexto y restricciones, con formato de refinamiento iterativo y revisión con subagente
+Prompts usados: 2 (Plan, Build) + 1 subagente revisor en Build (más prompt de corrección de hallazgos)
+Qué falló o faltó: La revisión del subagente no marcó bloqueantes, pero señaló puntos de mejora (duplicación de `SLOTS`, números mágicos de animación sin nombrar, posible doble disparo entre clic y Enter, un `return` sin uso en `createShowcaseCreature` y un cambio ajeno en la bitácora) que se mandaron corregir; la precarga de sprites y los 12 `loaderror` esperados siguieron funcionando sin tocar `background.js` ni `creatureView.js`.
+Qué cambié yo a mano: Probé la portada en el navegador y solicité la corrección de los hallazgos del subagente en `BootScene.js`, manteniendo fuera del PR los cambios ajenos.
+Resultado: `BootScene.js` rediseñado como portada animada con fondo reutilizado vía `createBackground`, dos criaturas mirándose con `createCreatureView` y `setFacing`, tweens, acceso a `Controls` con clic o Enter, limpieza en `shutdown` y observaciones del revisor atendidas; lint y build en verde; PR `mike/title-screen`
+Lo que aprendí: Reutilizar `createBackground` en `BootScene` conectando su `update(delta)` y `destroy()` al ciclo de vida de la escena permite animar el escenario sin duplicar lógica ni tocar `background.js`, y pasar el código por `@code-reviewer` ayuda a pulir detalles antes de cerrar el PR.
+Qué sigue: Cierre del proyecto, QA, reporte y presentación.
