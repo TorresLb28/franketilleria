@@ -182,7 +182,7 @@ export const PROJECTILE = Object.freeze({
 
 export const POWER_BAR = Object.freeze({
   x: 640,
-  y: 86,
+  y: 166,
   width: 260,
   height: 18,
   background: 0x171026,
@@ -192,11 +192,8 @@ export const POWER_BAR = Object.freeze({
 
 export const HUD = Object.freeze({
   centerX: 640,
-  timerY: 40,
-  windY: 64,
-  powerY: 112,
+  powerY: 190,
   color: '#ffffff',
-  fontSize: '24px',
   smallFontSize: '18px'
 });
 
@@ -204,4 +201,33 @@ export const EXPLOSION = Object.freeze({
   durationMs: 300,
   alpha: 0.85,
   color: 0xff8c1a
+});
+
+export const DAMAGE_TEXT = Object.freeze({
+  offsetY: 28,
+  rise: 34,
+  durationMs: 900,
+  fontSize: '26px',
+  fontStyle: 'bold',
+  color: '#ff6b6b',
+  waterColor: '#9fd8ff',
+  depth: DEPTHS.ui + 3
+});
+
+export const FINAL_SCREEN = Object.freeze({
+  centerX: 640,
+  centerY: 330,
+  width: 620,
+  height: 210,
+  panel: 0x171026,
+  panelAlpha: 0.92,
+  border: 0xf5e663,
+  borderWidth: 3,
+  titleOffsetY: 36,
+  promptOffsetY: 48,
+  titleFontSize: '42px',
+  promptFontSize: '20px',
+  titleColor: '#f5e663',
+  promptColor: '#e7d9ff',
+  depth: DEPTHS.ui + 4
 });

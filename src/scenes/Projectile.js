@@ -76,7 +76,7 @@ export class Projectile {
   }
 
   getImpact(x, y, terrain) {
-    if (x < 0 || x >= WORLD_WIDTH || y >= WORLD_HEIGHT) {
+    if (x < 0 || x >= WORLD_WIDTH || y < 0 || y >= WORLD_HEIGHT) {
       const point = clampToWorld(x, y);
       return this.createImpact(point.x, point.y, true);
     }
