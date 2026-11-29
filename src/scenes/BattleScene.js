@@ -94,6 +94,13 @@ export class BattleScene extends Phaser.Scene {
   }
 
   create() {
+    const cannon = weaponsData.cannon;
+
+    if (!cannon) {
+      throw new Error('Unknown weapon: cannon');
+    }
+
+    this.weapon = cannon;
     this.cameras.main.setBackgroundColor(COLORS.skyTop);
     this.background = createBackground(this);
     this.terrain = new Terrain(this);
@@ -129,6 +136,7 @@ export class BattleScene extends Phaser.Scene {
     for (const fighter of this.fighters) {
       fighter.body.setDepth(DEPTHS.fighter);
     }
+    this.activeFighter = this.fighters[0];
 
     this.faceRivals();
     this.rebuildTurns();
@@ -327,6 +335,13 @@ export class BattleScene extends Phaser.Scene {
         this.cancelCharge();
         this.finishTurn();
       }
+    } else if (!this.hasFired && !this.projectile) {
+      this.attackRemaining = Math.max(0, this.attackRemaining - dt);
+    }
+
+    if (!this.canAim && this.isCharging) {
+      this.isCharging = false;
+      this.chargeElapsed = 0;
     }
 
     this.updateFighters(delta);
