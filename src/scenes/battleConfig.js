@@ -150,8 +150,84 @@ export const DEPTHS = Object.freeze({
   lightning: -5,
   terrain: 0,
   fighter: 10,
+  projectile: 15,
   ui: 20
 });
 
 export const GRAVITY = 900;
 export const MAX_STEP_UP = 8;
+
+export const MAX_POWER_SPEED = 900;
+export const POWER_CHARGE_TIME = 1.5;
+export const WIND_ACCEL = 12;
+export const TEST_WIND = 4;
+
+export const AIM = Object.freeze({
+  lineLength: 60,
+  lineWidth: 3,
+  speedDegreesPerSecond: 60,
+  minDegrees: -10,
+  maxDegrees: 85,
+  color: 0xf5e663
+});
+
+export const PROJECTILE = Object.freeze({
+  radius: 5,
+  muzzleDistance: 20,
+  muzzleOffsetY: 12,
+  maxStepPx: 4,
+  ownerGraceSeconds: 0.08,
+  color: 0xfff3a0
+});
+
+export const POWER_BAR = Object.freeze({
+  x: 640,
+  y: 166,
+  width: 260,
+  height: 18,
+  background: 0x171026,
+  fill: 0x5fbf6b,
+  border: 0xf5e663
+});
+
+export const HUD = Object.freeze({
+  centerX: 640,
+  powerY: 190,
+  color: '#ffffff',
+  smallFontSize: '18px'
+});
+
+export const EXPLOSION = Object.freeze({
+  durationMs: 300,
+  alpha: 0.85,
+  color: 0xff8c1a
+});
+
+export const DAMAGE_TEXT = Object.freeze({
+  offsetY: 28,
+  rise: 34,
+  durationMs: 900,
+  fontSize: '26px',
+  fontStyle: 'bold',
+  color: '#ff6b6b',
+  waterColor: '#9fd8ff',
+  depth: DEPTHS.ui + 3
+});
+
+export const FINAL_SCREEN = Object.freeze({
+  centerX: 640,
+  centerY: 330,
+  width: 620,
+  height: 210,
+  panel: 0x171026,
+  panelAlpha: 0.92,
+  border: 0xf5e663,
+  borderWidth: 3,
+  titleOffsetY: 36,
+  promptOffsetY: 48,
+  titleFontSize: '42px',
+  promptFontSize: '20px',
+  titleColor: '#f5e663',
+  promptColor: '#e7d9ff',
+  depth: DEPTHS.ui + 4
+});
