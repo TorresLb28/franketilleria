@@ -106,6 +106,13 @@ export class BattleScene extends Phaser.Scene {
   }
 
   create() {
+    const cannon = weaponsData.cannon;
+
+    if (!cannon) {
+      throw new Error('Unknown weapon: cannon');
+    }
+
+    this.weapon = cannon;
     this.cameras.main.setBackgroundColor(COLORS.skyTop);
     this.background = createBackground(this);
     this.terrain = new Terrain(this);
@@ -143,6 +150,11 @@ export class BattleScene extends Phaser.Scene {
     for (const fighter of this.fighters) {
       fighter.body.setDepth(DEPTHS.fighter);
     }
+    this.activeFighter = this.fighters[0];
+
+    this.faceRivals();
+    this.rebuildTurns();
+    this.beginTurn();
 
     this.faceRivals();
     this.rebuildTurns();
@@ -342,6 +354,19 @@ export class BattleScene extends Phaser.Scene {
         this.cancelCharge();
         this.finishTurn();
       }
+    } else if (this.phase === PHASE.ATTACK) {
+      this.attackRemaining = Math.max(0, this.attackRemaining - dt);
+      if (this.attackRemaining === 0) {
+        this.cancelCharge();
+        this.finishTurn();
+      }
+    } else if (!this.hasFired && !this.projectile) {
+      this.attackRemaining = Math.max(0, this.attackRemaining - dt);
+    }
+
+    if (!this.canAim && this.isCharging) {
+      this.isCharging = false;
+      this.chargeElapsed = 0;
     }
 
     this.updateFighters(delta);
@@ -640,6 +665,144 @@ export class BattleScene extends Phaser.Scene {
     }
 
     this.isLeaving = true;
+    }
+
+    this.finishTurn();
+    this.updateHud();
+  }
+
+  applyDamage(impact) {
+    const attacker = this.activeFighter;
+
+    for (const fighter of this.fighters) {
+      if (!fighter.alive) {
+        continue;
+      }
+
+      const distance = distanceToFighterBody(fighter, impact);
+      const damage = calcDamage({
+        weapon: attacker.weapon,
+        attackerStats: attacker.stats,
+        targetStats: fighter.stats,
+        distance
+      });
+
+      if (damage === 0) {
+        continue;
+      }
+
+      const appliedDamage = Math.min(damage, fighter.hp);
+      fighter.hp = Math.min(fighter.maxHp, fighter.hp - appliedDamage);
+      fighter.alive = fighter.hp > 0;
+      this.showFloatingText(fighter, `-${appliedDamage}`, DAMAGE_TEXT.color);
+    }
+  }
+
+  showFloatingText(fighter, label, color) {
+    const text = this.add.text(
+      fighter.x,
+      fighter.y - fighter.height - DAMAGE_TEXT.offsetY,
+      label,
+      {
+        fontFamily: 'Arial',
+        fontSize: DAMAGE_TEXT.fontSize,
+        fontStyle: DAMAGE_TEXT.fontStyle,
+        color
+      }
+    ).setOrigin(0.5).setDepth(DAMAGE_TEXT.depth);
+
+    this.tweens.add({
+      targets: text,
+      y: text.y - DAMAGE_TEXT.rise,
+      alpha: 0,
+      duration: DAMAGE_TEXT.durationMs,
+      onComplete: () => text.destroy()
+    });
+  }
+
+  showExplosion(impact) {
+    const flash = this.add.circle(
+      impact.x,
+      impact.y,
+      impact.weapon.radius,
+      EXPLOSION.color,
+      EXPLOSION.alpha
+    ).setDepth(DEPTHS.projectile);
+
+    this.tweens.add({
+      targets: flash,
+      alpha: 0,
+      duration: EXPLOSION.durationMs,
+      onComplete: () => flash.destroy()
+    });
+  }
+
+  finishTurn() {
+    if (this.phase === PHASE.RESOLVE || this.phase === PHASE.END) {
+      return;
+    }
+
+    this.phase = PHASE.RESOLVE;
+    this.cancelCharge();
+    this.clearProjectile();
+    this.aimGraphics.clear();
+    this.rebuildTurns();
+
+    if (this.turns.isOver) {
+      this.showFinalScreen();
+      return;
+    }
+
+    const next = this.turns.next();
+    const nextIndex = this.fighters.findIndex((fighter) => fighter.name === next.name);
+
+    if (nextIndex >= 0) {
+      this.currentIndex = nextIndex;
+    }
+
+    this.beginTurn();
+  }
+
+  showFinalScreen() {
+    this.phase = PHASE.END;
+    const winner = this.turns.winner;
+    const title = this.turns.isDraw ? '¡Empate!' : `¡Gana ${winner.name}!`;
+
+    this.add.rectangle(
+      FINAL_SCREEN.centerX,
+      FINAL_SCREEN.centerY,
+      FINAL_SCREEN.width,
+      FINAL_SCREEN.height,
+      FINAL_SCREEN.panel,
+      FINAL_SCREEN.panelAlpha
+    ).setStrokeStyle(FINAL_SCREEN.borderWidth, FINAL_SCREEN.border)
+      .setDepth(FINAL_SCREEN.depth).setScrollFactor(0);
+
+    this.add.text(
+      FINAL_SCREEN.centerX,
+      FINAL_SCREEN.centerY - FINAL_SCREEN.titleOffsetY,
+      title,
+      {
+        fontFamily: 'Arial',
+        fontSize: FINAL_SCREEN.titleFontSize,
+        fontStyle: 'bold',
+        color: FINAL_SCREEN.titleColor
+      }
+    ).setOrigin(0.5).setDepth(FINAL_SCREEN.depth).setScrollFactor(0);
+
+    this.add.text(
+      FINAL_SCREEN.centerX,
+      FINAL_SCREEN.centerY + FINAL_SCREEN.promptOffsetY,
+      'Pulsa Enter o haz clic para volver al laboratorio',
+      {
+        fontFamily: 'Arial',
+        fontSize: FINAL_SCREEN.promptFontSize,
+        color: FINAL_SCREEN.promptColor
+      }
+    ).setOrigin(0.5).setDepth(FINAL_SCREEN.depth).setScrollFactor(0);
+  }
+
+  returnToLab() {
     this.scene.start('Lab');
   }
 
