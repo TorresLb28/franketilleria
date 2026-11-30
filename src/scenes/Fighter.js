@@ -17,7 +17,7 @@ export function distanceToFighterBody(fighter, impact) {
 }
 
 export class Fighter {
-  constructor(scene, { x, y, name, stats, parts, weapon, facing = 1 }) {
+  constructor(scene, { x, y, name, stats, parts, weapon, weaponKey = null, facing = 1 }) {
     this.scene = scene;
     this.x = x;
     this.y = y;
@@ -25,6 +25,7 @@ export class Fighter {
     this.stats = stats;
     this.parts = parts;
     this.weapon = weapon;
+    this.weaponKey = weaponKey;
     this.maxHp = stats.hp;
     this.hp = stats.hp;
     this.alive = stats.hp > 0;

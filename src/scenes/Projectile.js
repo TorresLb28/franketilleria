@@ -17,13 +17,14 @@ function clampToWorld(x, y) {
 }
 
 export class Projectile {
-  constructor(scene, { x, y, vx, vy, weapon, targets = [], owner = null }) {
+  constructor(scene, { x, y, vx, vy, weapon, weaponKey = null, targets = [], owner = null }) {
     this.scene = scene;
     this.x = x;
     this.y = y;
     this.vx = vx;
     this.vy = vy;
     this.weapon = weapon;
+    this.weaponKey = weaponKey;
     this.targets = targets;
     this.owner = owner;
     this.bouncesRemaining = weapon.bounces ?? 0;
@@ -84,6 +85,7 @@ export class Projectile {
       x,
       y,
       weapon: this.weapon,
+      weaponKey: this.weaponKey,
       ...(outOfBounds ? { outOfBounds: true } : {}),
       ...(terrain ? { terrain: true } : {})
     };

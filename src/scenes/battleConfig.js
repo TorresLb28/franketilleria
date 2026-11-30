@@ -230,6 +230,7 @@ export const FX = Object.freeze({
   explosionCount: 24,
   shotCount: 8,
   lightningCount: 14,
+  lightningWeaponKey: 'bolt',
   orange: 0xff8c1a,
   yellow: 0xfff3a0
 });

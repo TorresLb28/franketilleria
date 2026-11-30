@@ -16,11 +16,13 @@ import {
   FINAL_SCREEN,
   HUD,
   MAX_POWER_SPEED,
+  MUTE_TEXT,
   POWER_BAR,
   POWER_CHARGE_TIME,
   PROJECTILE,
   WATER_LEVEL
 } from './battleConfig.js';
+import { CombatFx, preloadCombatAudio } from './CombatFx.js';
 import { Fighter, distanceToFighterBody } from './Fighter.js';
 import { Hud } from './Hud.js';
 import { Projectile } from './Projectile.js';
@@ -84,6 +86,10 @@ export class BattleScene extends Phaser.Scene {
     super('Battle');
   }
 
+  preload() {
+    preloadCombatAudio(this);
+  }
+
   init(data) {
     const players = data?.players;
 
@@ -114,7 +120,8 @@ export class BattleScene extends Phaser.Scene {
 
     this.weapon = cannon;
     this.cameras.main.setBackgroundColor(COLORS.skyTop);
-    this.background = createBackground(this);
+    this.combatFx = new CombatFx(this);
+    this.background = createBackground(this, { onLightning: () => this.combatFx.lightning() });
     this.terrain = new Terrain(this);
     this.terrain.create();
 
@@ -127,6 +134,7 @@ export class BattleScene extends Phaser.Scene {
     this.impactResolved = false;
     this.resultShown = false;
     this.isLeaving = false;
+    this.isMuted = false;
     this.isCharging = false;
     this.chargeElapsed = 0;
     this.projectile = null;
@@ -134,6 +142,7 @@ export class BattleScene extends Phaser.Scene {
 
     this.fighters = this.roster.map((player, index) => {
       const creature = buildCreature(player.partIds, partsData, weaponsData);
+      const weaponKey = partsData.parts.find(({ id }) => id === player.partIds.arms)?.weapon ?? null;
       const x = START_X[index];
 
       return new Fighter(this, {
@@ -143,6 +152,7 @@ export class BattleScene extends Phaser.Scene {
         stats: creature.stats,
         parts: creature.parts,
         weapon: creature.weapon,
+        weaponKey,
         facing: index === 0 ? 1 : -1
       });
     });
@@ -150,7 +160,6 @@ export class BattleScene extends Phaser.Scene {
     for (const fighter of this.fighters) {
       fighter.body.setDepth(DEPTHS.fighter);
     }
-    this.activeFighter = this.fighters[0];
 
     this.faceRivals();
     this.rebuildTurns();
@@ -167,6 +176,7 @@ export class BattleScene extends Phaser.Scene {
     this.cursors = this.input.keyboard.createCursorKeys();
     this.keys = this.input.keyboard.addKeys('A,D,ENTER');
     this.spaceKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
+    this.muteKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.M);
     this.lastPointerX = this.input.activePointer.x;
     this.lastPointerY = this.input.activePointer.y;
 
@@ -176,6 +186,12 @@ export class BattleScene extends Phaser.Scene {
       fontSize: HUD.smallFontSize,
       color: HUD.color
     }).setOrigin(0.5).setDepth(DEPTHS.ui).setScrollFactor(0);
+
+    this.muteText = this.add.text(MUTE_TEXT.x, MUTE_TEXT.y, MUTE_TEXT.on, {
+      fontFamily: 'Arial',
+      fontSize: MUTE_TEXT.fontSize,
+      color: MUTE_TEXT.color
+    }).setDepth(MUTE_TEXT.depth).setScrollFactor(0);
 
     this.aimGraphics = this.add.graphics().setDepth(DEPTHS.ui);
     this.powerBarBackground = this.add.rectangle(
@@ -197,17 +213,21 @@ export class BattleScene extends Phaser.Scene {
     this.handleSpaceDown = () => this.startCharge();
     this.handleSpaceUp = () => this.releaseShot();
     this.handleExplode = (impact) => this.onExplode(impact);
+    this.handleToggleMute = () => this.toggleMute();
 
     this.keys.ENTER.on('down', this.handleEnter);
     this.spaceKey.on('down', this.handleSpaceDown);
     this.spaceKey.on('up', this.handleSpaceUp);
+    this.muteKey.on('down', this.handleToggleMute);
     this.events.on('explode', this.handleExplode);
 
     this.events.once('shutdown', () => {
       this.keys.ENTER.off('down', this.handleEnter);
       this.spaceKey.off('down', this.handleSpaceDown);
       this.spaceKey.off('up', this.handleSpaceUp);
+      this.muteKey.off('down', this.handleToggleMute);
       this.events.off('explode', this.handleExplode);
+      this.combatFx?.destroy();
       this.resultButton?.off('pointerover', this.handleResultOver);
       this.resultButton?.off('pointerout', this.handleResultOut);
       this.resultButton?.off('pointerdown', this.handleResultDown);
@@ -296,6 +316,12 @@ export class BattleScene extends Phaser.Scene {
     this.chargeElapsed = 0;
   }
 
+  toggleMute() {
+    this.isMuted = !this.isMuted;
+    this.combatFx?.setMuted(this.isMuted);
+    this.muteText.setText(this.isMuted ? MUTE_TEXT.off : MUTE_TEXT.on);
+  }
+
   endMovement() {
     if (this.phase !== PHASE.MOVE) {
       return;
@@ -333,9 +359,11 @@ export class BattleScene extends Phaser.Scene {
       vx: muzzle.directionX * speed,
       vy: muzzle.directionY * speed,
       weapon: this.activeFighter.weapon,
+      weaponKey: this.activeFighter.weaponKey,
       targets: this.fighters,
       owner: this.activeFighter
     });
+    this.combatFx.shot(muzzle.x, muzzle.y);
   }
 
   update(_, delta) {
@@ -358,12 +386,6 @@ export class BattleScene extends Phaser.Scene {
         this.cancelCharge();
         this.finishTurn();
       }
-    } else if (this.phase === PHASE.ATTACK) {
-      this.attackRemaining = Math.max(0, this.attackRemaining - dt);
-      if (this.attackRemaining === 0) {
-        this.cancelCharge();
-        this.finishTurn();
-      }
     } else if (!this.hasFired && !this.projectile) {
       this.attackRemaining = Math.max(0, this.attackRemaining - dt);
     }
@@ -371,13 +393,6 @@ export class BattleScene extends Phaser.Scene {
     if (!this.canAim && this.isCharging) {
       this.isCharging = false;
       this.chargeElapsed = 0;
-    }
-
-    this.updateFighters(delta);
-    this.checkWaterDeaths();
-
-    if (this.canAim) {
-      this.updateAim(dt);
     }
 
     this.updateFighters(delta);
@@ -500,6 +515,7 @@ export class BattleScene extends Phaser.Scene {
 
     this.impactResolved = true;
     this.showExplosion(impact);
+    this.combatFx.explode(impact);
 
     if (!impact.outOfBounds) {
       this.applyDamage(impact);
@@ -605,57 +621,6 @@ export class BattleScene extends Phaser.Scene {
     if (this.resultShown) {
       return;
     }
-  }
-
-  checkWaterDeaths() {
-    if (this.phase === PHASE.END) {
-      return;
-    }
-
-    let someoneDrowned = false;
-
-    for (const fighter of this.fighters) {
-      if (!fighter.alive || fighter.y < WATER_LEVEL) {
-        continue;
-      }
-
-      fighter.hp = 0;
-      fighter.alive = false;
-      someoneDrowned = true;
-      this.showFloatingText(fighter, '¡Agua!', DAMAGE_TEXT.waterColor);
-    }
-
-    if (someoneDrowned && (this.phase === PHASE.MOVE || this.phase === PHASE.ATTACK)) {
-      this.finishTurn();
-    }
-  }
-
-  updateAim(dt) {
-    const pointer = this.input.activePointer;
-    const origins = { x: this.activeFighter.x, y: this.activeFighter.y - this.activeFighter.height };
-
-    if (this.lastPointerX !== pointer.x || this.lastPointerY !== pointer.y) {
-      this.activeFighter.face(pointer.x >= origins.x ? 1 : -1);
-      const deltaX = Math.abs(pointer.x - origins.x);
-      const deltaY = origins.y - pointer.y;
-      this.aimDegrees = clampAim(Phaser.Math.RadToDeg(Math.atan2(deltaY, deltaX)));
-      this.lastPointerX = pointer.x;
-      this.lastPointerY = pointer.y;
-    }
-
-    const elevationAxis = (this.cursors.up.isDown ? 1 : 0) - (this.cursors.down.isDown ? 1 : 0);
-    if (elevationAxis !== 0) {
-      this.aimDegrees = clampAim(
-        this.aimDegrees + elevationAxis * AIM.speedDegreesPerSecond * dt
-      );
-      this.lastPointerX = pointer.x;
-      this.lastPointerY = pointer.y;
-    }
-
-    if (this.isCharging) {
-      this.chargeElapsed = Math.min(POWER_CHARGE_TIME, this.chargeElapsed + dt);
-    }
-  }
 
     this.resultShown = true;
     this.phase = PHASE.END;
