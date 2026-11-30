@@ -20,7 +20,7 @@ const TEXT_STYLE = Object.freeze({
 
 const LAYOUT = Object.freeze({
   panelWidth: SIDE_PANEL_WIDTH,
-  panelHeight: 82,
+  panelHeight: 104,
   panelY: 18,
   sideX: Object.freeze([SIDE_MARGIN, WORLD_WIDTH - SIDE_MARGIN - SIDE_PANEL_WIDTH]),
   centerX: WORLD_WIDTH / 2,
@@ -33,6 +33,7 @@ const LAYOUT = Object.freeze({
   barOffsetY: 44,
   barWidth: 252,
   barHeight: 14,
+  weaponOffsetY: 72,
   turnOffsetY: 14,
   phaseOffsetY: 48,
   timeOffsetY: 76,
@@ -88,8 +89,13 @@ export class Hud {
       fontSize: '18px',
       color: HUD_COLORS.value
     }).setOrigin(1, 0).setDepth(HUD_DEPTHS.text).setScrollFactor(0);
+    const weapon = this.scene.add.text(textX, LAYOUT.panelY + LAYOUT.weaponOffsetY, '', {
+      fontFamily: TEXT_STYLE.fontFamily,
+      fontSize: '16px',
+      color: HUD_COLORS.detail
+    }).setDepth(HUD_DEPTHS.text).setScrollFactor(0);
 
-    return { name, hp, index };
+    return { name, hp, weapon, index };
   }
 
   createCenteredText(offsetY, fontSize, color, fontStyle = 'normal') {
@@ -131,6 +137,7 @@ export class Hud {
       const player = players[slot.index];
       setText(slot.name, player ? player.name : '');
       setText(slot.hp, player ? `${player.hp}/${player.maxHp} hp` : '');
+      setText(slot.weapon, player ? `Arma: ${player.weapon}` : '');
 
       if (!player) {
         continue;
