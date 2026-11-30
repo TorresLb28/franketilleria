@@ -4,6 +4,7 @@ import weaponsData from '../../data/weapons.json';
 import { SLOTS } from '../core/constants.js';
 import { computeStats } from '../core/stats.js';
 import { createCreatureView } from '../ui/creatureView.js';
+import { UiAudio } from './CombatFx.js';
 
 const COLORS = Object.freeze({
   background: 0x14101f,
@@ -24,6 +25,7 @@ const LAYOUT = Object.freeze({
   creature: Object.freeze({ x: 385, y: 500, scale: 3 }),
   pedestalY: 510,
   creatureLabelY: 565,
+  nickname: Object.freeze({ x: 385, y: 180, width: 320, height: 42, labelY: 152, maxLength: 14 }),
   firstRowY: 210,
   rowSpacing: 100,
   ready: Object.freeze({ x: 640, y: 665, width: 240, height: 54 }),
@@ -129,12 +131,11 @@ export class LabScene extends Phaser.Scene {
 
   create() {
     this.partsBySlot = groupPartsBySlot(partsData.parts);
-    const playerNumber = this.confirmedPlayers.length + 1;
 
     this.players = [
       ...this.confirmedPlayers,
       {
-        name: `Jugador ${playerNumber}`,
+        name: this.getDefaultName(this.confirmedPlayers.length),
         selectedIndices: Object.fromEntries(SLOTS.map((slot) => [slot, 0]))
       }
     ];
@@ -142,17 +143,30 @@ export class LabScene extends Phaser.Scene {
     this.rows = {};
     this.buttons = [];
     this.creatureView = null;
+    this.uiAudio = new UiAudio(this);
+    this.nicknameDraft = '';
+    this.isEditingNickname = false;
+    this.isLeaving = false;
+    this.pendingTransition = null;
 
     this.drawPanels();
     this.drawRows();
     this.drawStatsPanel();
     this.drawReadyButton();
+    this.drawNicknameField();
     this.showCurrentPlayer();
+
+    this.input.on('pointerdown', this.handleScenePointerDown, this);
+    this.input.keyboard.on('keydown', this.handleNicknameKeydown, this);
 
     this.events.once('shutdown', () => {
       for (const button of this.buttons) {
         button.removeAllListeners();
       }
+      this.input.off('pointerdown', this.handleScenePointerDown, this);
+      this.input.keyboard.off('keydown', this.handleNicknameKeydown, this);
+      this.pendingTransition?.remove(false);
+      this.uiAudio.destroy();
     });
   }
 
@@ -216,12 +230,18 @@ export class LabScene extends Phaser.Scene {
       const previous = createButton(this, {
         x: 955, y, width: 48, height: 48, label: '◀',
         fill: COLORS.panel, hoverFill: COLORS.border
-      }, () => this.changePart(slot, -1)).background;
+      }, () => {
+        this.uiAudio.playUiClick();
+        this.changePart(slot, -1);
+      }).background;
 
       const next = createButton(this, {
         x: 1200, y, width: 48, height: 48, label: '▶',
         fill: COLORS.panel, hoverFill: COLORS.border
-      }, () => this.changePart(slot, 1)).background;
+      }, () => {
+        this.uiAudio.playUiClick();
+        this.changePart(slot, 1);
+      }).background;
 
       this.buttons.push(previous, next);
       this.rows[slot] = { name, counter };
@@ -266,6 +286,112 @@ export class LabScene extends Phaser.Scene {
     this.readyLabel = label;
   }
 
+  drawNicknameField() {
+    const { nickname } = LAYOUT;
+
+    this.add.text(nickname.x, nickname.labelY, 'Nombre (opcional)', {
+      fontFamily: 'Arial',
+      fontSize: '18px',
+      color: COLORS.muted
+    }).setOrigin(0.5);
+
+    this.nicknameBox = this.add.rectangle(
+      nickname.x, nickname.y, nickname.width, nickname.height, COLORS.panel
+    ).setStrokeStyle(2, COLORS.border)
+      .setInteractive({ useHandCursor: true });
+
+    this.nicknameText = this.add.text(nickname.x, nickname.y, '', {
+      fontFamily: 'Arial',
+      fontSize: '22px',
+      color: COLORS.text
+    }).setOrigin(0.5);
+
+    this.nicknameBox.on('pointerdown', () => this.startNicknameEdit());
+    this.buttons.push(this.nicknameBox);
+    this.updateNicknameText();
+  }
+
+  updateNicknameText() {
+    const label = this.isEditingNickname ? this.nicknameDraft : this.currentPlayer.name;
+
+    this.nicknameText.setText(label);
+    this.nicknameBox.setStrokeStyle(2, this.isEditingNickname ? COLORS.button : COLORS.border);
+  }
+
+  getDefaultName(index = this.currentPlayerIndex) {
+    return `Jugador ${index + 1}`;
+  }
+
+  startNicknameEdit() {
+    if (this.isEditingNickname) {
+      return;
+    }
+
+    this.nicknameDraft = this.currentPlayer.name;
+    this.isEditingNickname = true;
+    this.updateNicknameText();
+  }
+
+  commitNickname() {
+    if (!this.isEditingNickname) {
+      return;
+    }
+
+    const name = this.nicknameDraft.trim() || this.getDefaultName();
+
+    this.currentPlayer.name = name;
+    this.isEditingNickname = false;
+    this.nicknameDraft = '';
+    this.updateTitleText();
+    this.updateNicknameText();
+  }
+
+  handleScenePointerDown(pointer) {
+    if (!this.isEditingNickname) {
+      return;
+    }
+
+    const { x, y, width, height } = LAYOUT.nickname;
+    const isInside = Math.abs(pointer.x - x) <= width / 2 && Math.abs(pointer.y - y) <= height / 2;
+
+    if (!isInside) {
+      this.commitNickname();
+    }
+  }
+
+  handleNicknameKeydown(event) {
+    if (!this.isEditingNickname) {
+      return;
+    }
+
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      this.commitNickname();
+      return;
+    }
+
+    if (event.key === 'Backspace') {
+      event.preventDefault();
+      this.nicknameDraft = this.nicknameDraft.slice(0, -1);
+      this.updateNicknameText();
+      return;
+    }
+
+    const isPrintable = typeof event.key === 'string'
+      && event.key.length === 1
+      && !event.ctrlKey
+      && !event.metaKey
+      && !event.altKey;
+
+    if (!isPrintable || this.nicknameDraft.length >= LAYOUT.nickname.maxLength) {
+      return;
+    }
+
+    event.preventDefault();
+    this.nicknameDraft += event.key;
+    this.updateNicknameText();
+  }
+
   getSelectedParts() {
     return SLOTS.map((slot) => this.partsBySlot[slot][this.selectedIndices[slot]]);
   }
@@ -289,8 +415,12 @@ export class LabScene extends Phaser.Scene {
     this.statTexts.damage.setText(`Daño: x${stats.damage.toFixed(2)}`);
   }
 
-  showCurrentPlayer() {
+  updateTitleText() {
     this.titleText.setText(`Laboratorio de Víctor · ${this.currentPlayer.name}`);
+  }
+
+  showCurrentPlayer() {
+    this.updateTitleText();
     this.subtitleText.setText(this.isLastPlayer
       ? 'Elige las piezas de tu criatura y pulsa ¡A pelear!'
       : 'Elige las piezas de tu criatura y pulsa Listo');
@@ -305,23 +435,35 @@ export class LabScene extends Phaser.Scene {
   }
 
   confirmSelection() {
-    if (!this.isLastPlayer) {
-      this.scene.restart({
-        players: [
-          {
-            name: this.currentPlayer.name,
-            partIds: this.getPartIds()
-          }
-        ]
-      });
+    if (this.isLeaving) {
       return;
     }
 
-    this.scene.start('Battle', {
-      players: this.players.map((player) => ({
-        name: player.name,
-        partIds: this.getPartIds(player)
-      }))
+    this.commitNickname();
+    const delayMs = this.uiAudio.playUiConfirm();
+    this.isLeaving = true;
+
+    this.pendingTransition = this.time.delayedCall(delayMs, () => {
+      this.pendingTransition = null;
+
+      if (!this.isLastPlayer) {
+        this.scene.restart({
+          players: [
+            {
+              name: this.currentPlayer.name,
+              partIds: this.getPartIds()
+            }
+          ]
+        });
+        return;
+      }
+
+      this.scene.start('Battle', {
+        players: this.players.map((player) => ({
+          name: player.name,
+          partIds: this.getPartIds(player)
+        }))
+      });
     });
   }
 

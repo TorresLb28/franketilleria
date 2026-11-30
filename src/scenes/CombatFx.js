@@ -22,6 +22,27 @@ const PARTICLE_COLORS = Object.freeze([
   Object.freeze({ key: FX.textureKeys.yellow, color: FX.yellow })
 ]);
 
+export const UI_AUDIO = Object.freeze({
+  click: Object.freeze({
+    startFrequency: 620,
+    endFrequency: 880,
+    volume: 0.05,
+    durationSeconds: 0.05,
+    wave: 'square'
+  }),
+  confirm: Object.freeze({
+    startFrequency: 660,
+    endFrequency: 990,
+    volume: 0.07,
+    durationSeconds: 0.12,
+    wave: 'triangle'
+  }),
+  attackSeconds: 0.005,
+  releaseSeconds: 0.02,
+  minGain: 0.0001,
+  confirmDelayMs: 140
+});
+
 function soundKeyFromPath(path) {
   const fileName = path.split('/').pop()?.replace(/\.[^.]+$/, '').toLowerCase() ?? '';
 
@@ -218,6 +239,90 @@ export class AmbientAudio {
     this.context?.close?.();
     this.context = null;
     this.master = null;
+  }
+}
+
+export class UiAudio {
+  constructor(scene) {
+    this.scene = scene;
+    this.context = null;
+    this.hasWarned = false;
+  }
+
+  get isMuted() {
+    return this.scene.registry.get(AMBIENT.registryKey) === true;
+  }
+
+  ensureContext() {
+    if (this.context) {
+      return this.context;
+    }
+
+    const AudioContextClass = window.AudioContext ?? window.webkitAudioContext;
+
+    if (!AudioContextClass) {
+      if (!this.hasWarned) {
+        console.warn('Web Audio no disponible');
+        this.hasWarned = true;
+      }
+      return null;
+    }
+
+    this.context = new AudioContextClass();
+    return this.context;
+  }
+
+  playTone(config) {
+    if (this.isMuted) {
+      return false;
+    }
+
+    const context = this.ensureContext();
+
+    if (!context || context.state === 'closed') {
+      return false;
+    }
+
+    if (context.state === 'suspended') {
+      context.resume?.();
+    }
+
+    const now = context.currentTime;
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+
+    oscillator.type = config.wave;
+    oscillator.frequency.setValueAtTime(config.startFrequency, now);
+    oscillator.frequency.exponentialRampToValueAtTime(config.endFrequency, now + config.durationSeconds);
+
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(config.volume, now + UI_AUDIO.attackSeconds);
+    gain.gain.exponentialRampToValueAtTime(UI_AUDIO.minGain, now + config.durationSeconds);
+
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.start(now);
+    oscillator.stop(now + config.durationSeconds + UI_AUDIO.releaseSeconds);
+    return true;
+  }
+
+  playUiClick() {
+    this.playTone(UI_AUDIO.click);
+  }
+
+  playUiConfirm() {
+    if (!this.playTone(UI_AUDIO.confirm)) {
+      return 0;
+    }
+
+    return UI_AUDIO.confirmDelayMs;
+  }
+
+  destroy() {
+    if (this.context && this.context.state !== 'closed') {
+      this.context.close?.();
+    }
+    this.context = null;
   }
 }
 

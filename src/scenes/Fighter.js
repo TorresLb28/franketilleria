@@ -1,9 +1,11 @@
 ﻿import { SPEED_FACTOR, TURN } from '../core/constants.js';
 import { createCreatureView, setFacing } from '../ui/creatureView.js';
-import { GRAVITY, HIT_FLASH, JUMP, MAX_STEP_UP } from './battleConfig.js';
+import { GRAVITY, HIT_FLASH, JUMP, MAX_STEP_UP, WORLD_WIDTH } from './battleConfig.js';
 
 const WIDTH = 32;
 const HEIGHT = 96;
+
+const clampFighterX = (x, halfWidth) => Math.min(WORLD_WIDTH - halfWidth, Math.max(halfWidth, x));
 
 export function distanceToFighterBody(fighter, impact) {
   const left = fighter.x - fighter.width / 2;
@@ -138,7 +140,11 @@ export class Fighter {
     const moveDt = Math.min(dt, this.moveTimeRemaining);
     const speed = this.stats.mobility * SPEED_FACTOR;
     const distance = axis * speed * moveDt;
-    const nextX = this.x + distance;
+    const nextX = clampFighterX(this.x + distance, this.width / 2);
+
+    if (nextX === this.x) {
+      return;
+    }
 
     if (this.canStandAt(nextX, this.y, terrain)) {
       this.x = nextX;
@@ -170,8 +176,9 @@ export class Fighter {
 
   canStandAt(x, y, terrain) {
     const halfWidth = this.width / 2;
-    const left = Math.floor(x - halfWidth);
-    const right = Math.floor(x + halfWidth - 1);
+    const boundedX = clampFighterX(x, halfWidth);
+    const left = Math.floor(boundedX - halfWidth);
+    const right = Math.floor(boundedX + halfWidth - 1);
     const top = Math.floor(y - this.height);
     const bottom = Math.floor(y - 1);
 
@@ -185,7 +192,7 @@ export class Fighter {
         return false;
       }
     }
-    return terrain.surfaceY(x) >= y;
+    return terrain.surfaceY(boundedX) >= y;
   }
 
   syncBody() {
