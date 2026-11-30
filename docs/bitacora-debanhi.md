@@ -124,3 +124,21 @@ Resultado: las tres armas funcionan con los valores de `data/weapons.json`: cañ
 Lo que aprendí: cuando una mecánica debe salir de los datos, conviene buscar un campo existente que represente la diferencia —aquí `bounces`— en lugar de crear una tabla de nombres en código. Una guardia en el punto de explosión protege tanto al proyectil como al daño de D6, aunque lleguen impactos por rebote, espoleta o fuera de límites.
 
 Qué sigue: probar manualmente en el navegador un turno con cada arma desde el Laboratorio y revisar la interacción de los rebotes con el terreno real, no solo con el terreno plano del arnés.
+
+---
+
+## D9 Efectos, audio y corrección de regresión 2026-11-29
+
+Técnica de prompting: modo Build con contexto y restricciones estrictas de archivos; para la regresión usé comparación con Git (`a272847`, `361e91e`, `8986e4a`, `c293b4f`) y verificación con lint, tests y build. Consulté la documentación oficial de Phaser 3.90 y Vite 6 porque Context7 no estuvo disponible en la sesión.
+
+Prompts usados: 1 (Build) para efectos y sonido; 1 (depuración) para localizar la causa de la pantalla de fondo; 1 (Build) para registrar esta entrada.
+
+Qué falló o faltaba: al entrar a Battle después de D8/D9 solo se veía el fondo. `BattleScene.create()` ejecutaba `this.activeFighter = this.fighters[0]`, pero `activeFighter` es un getter sin setter, por lo que en módulos ES lanza `TypeError` y corta la creación de controles, HUD y turnos. La fusión de D8 también había dejado inicializaciones y métodos duplicados, y Vite 6 rechazaba la opción `caseSensitive` del glob de audio.
+
+Qué cambié yo a mano: quité la asignación inválida y dejé que el getter derive al combatiente activo de `currentIndex`. Reparé el cierre de `showFinalScreen()` y eliminé las copias duplicadas de `update()` y de los métodos de turno y apuntado, sin reescribir D2-D7. En D9 conecté `CombatFx` en `preload()` y `create()`, tracé `weaponKey` desde el Laboratorio hasta el proyectil, añadí el callback de relámpago al fondo, el silencio con `M` y los créditos de sonido. Decisión clave: conservar la escena completa y tocar solo la causa del error, porque el contrato Lab -> Battle y el nombre `Battle` ya eran correctos en `main.js` y `LabScene.js`.
+
+Resultado: vuelven a crearse terreno, criaturas, HUD, controles, turnos, daño y pantalla de resultado; se conservan las armas de D8 y los efectos y audio de D9. Verifiqué `npm run lint` limpio, `npm test` 53/53, `npm run build` correcto con el aviso conocido de chunk mayor a 1500 kB y `git diff --check` sin avisos. El código quedó en el commit local `2478e7e`.
+
+Lo que aprendí: una propiedad con solo getter no se puede asignar ni siquiera desde `create()` de una escena; cuando una escena se queda en el fondo, conviene buscar la primera excepción antes de rehacer funcionalidades. Comparar contra el último commit funcional permitió separar duplicados de fusión de la causa real.
+
+Qué sigue: probar en el navegador una partida completa con las tres armas y completar la procedencia de `shot.wav`, que quedó marcada como pendiente en `docs/credits.md`.
