@@ -211,6 +211,49 @@ export const EXPLOSION = Object.freeze({
   color: 0xff8c1a
 });
 
+export const FX = Object.freeze({
+  textureSize: 8,
+  textureKeys: Object.freeze({
+    orange: 'combat-fx-orange',
+    yellow: 'combat-fx-yellow'
+  }),
+  shakeDurationMs: 200,
+  shakeIntensity: 0.01,
+  depthOffset: 1,
+  maxParticles: 160,
+  lifespanMs: 420,
+  speedMin: 80,
+  speedMax: 260,
+  gravityY: 420,
+  scaleStart: 1,
+  scaleEnd: 0,
+  explosionCount: 24,
+  shotCount: 8,
+  lightningCount: 14,
+  orange: 0xff8c1a,
+  yellow: 0xfff3a0
+});
+
+export const AUDIO = Object.freeze({
+  keys: Object.freeze(['shot', 'explosion', 'lightning']),
+  instances: 2,
+  volume: Object.freeze({
+    shot: 0.5,
+    explosion: 0.65,
+    lightning: 0.4
+  })
+});
+
+export const MUTE_TEXT = Object.freeze({
+  x: 20,
+  y: 690,
+  fontSize: '16px',
+  color: '#e7d9ff',
+  depth: DEPTHS.ui + 5,
+  on: 'M: sonido activado',
+  off: 'M: silenciado'
+});
+
 export const DAMAGE_TEXT = Object.freeze({
   offsetY: 28,
   rise: 34,
