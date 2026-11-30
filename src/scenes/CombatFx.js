@@ -68,6 +68,41 @@ export function preloadCombatAudio(scene) {
   return Object.keys(manifest).filter((key) => manifest[key].length > 0);
 }
 
+export function unlockAudioOnFirstInput(scene, onUnlock) {
+  const events = [
+    [scene.input, 'pointerdown'],
+    [scene.input, 'mousedown'],
+    [scene.input, 'mouseup'],
+    [scene.input.keyboard, 'keydown']
+  ];
+  let unlocked = false;
+
+  const removeListeners = () => {
+    for (const [emitter, event] of events) {
+      emitter.off(event, unlock);
+    }
+  };
+
+  function unlock() {
+    if (unlocked) {
+      return;
+    }
+    unlocked = true;
+    removeListeners();
+    scene.sound.unlock?.();
+    scene.sound.resume?.();
+    onUnlock?.();
+  }
+
+  for (const [emitter, event] of events) {
+    emitter.on(event, unlock);
+  }
+
+  return () => {
+    removeListeners();
+  };
+}
+
 export class CombatFx {
   constructor(scene) {
     this.scene = scene;

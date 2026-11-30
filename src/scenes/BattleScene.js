@@ -14,18 +14,19 @@ import {
   DEPTHS,
   EXPLOSION,
   FINAL_SCREEN,
-  HUD,
-  MAX_POWER_SPEED,
   MUTE_TEXT,
+  POWER,
   POWER_BAR,
-  POWER_CHARGE_TIME,
+  POWER_PERCENT,
   PROJECTILE,
+  SKIP_BUTTON,
+  TURN_MARKER,
   WATER_LEVEL
 } from './battleConfig.js';
-import { CombatFx, preloadCombatAudio } from './CombatFx.js';
+import { CombatFx, preloadCombatAudio, unlockAudioOnFirstInput } from './CombatFx.js';
 import { Fighter, distanceToFighterBody } from './Fighter.js';
 import { Hud } from './Hud.js';
-import { Projectile } from './Projectile.js';
+import { predictTrajectory, Projectile } from './Projectile.js';
 import { Terrain } from './Terrain.js';
 
 const PHASE = Object.freeze({
@@ -137,6 +138,7 @@ export class BattleScene extends Phaser.Scene {
     this.isMuted = false;
     this.isCharging = false;
     this.chargeElapsed = 0;
+    this.chargeSource = null;
     this.projectile = null;
     this.aimDegrees = 45;
 
@@ -165,27 +167,16 @@ export class BattleScene extends Phaser.Scene {
     this.rebuildTurns();
     this.beginTurn();
 
-    this.faceRivals();
-    this.rebuildTurns();
-    this.beginTurn();
-
-    this.faceRivals();
-    this.rebuildTurns();
-    this.beginTurn();
-
     this.cursors = this.input.keyboard.createCursorKeys();
     this.keys = this.input.keyboard.addKeys('A,D,ENTER');
     this.spaceKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
     this.muteKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.M);
+    this.tabKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.TAB);
+    this.input.keyboard.addCapture('TAB');
     this.lastPointerX = this.input.activePointer.x;
     this.lastPointerY = this.input.activePointer.y;
 
     this.hud = new Hud(this);
-    this.powerText = this.add.text(HUD.centerX, HUD.powerY, '', {
-      fontFamily: 'Arial',
-      fontSize: HUD.smallFontSize,
-      color: HUD.color
-    }).setOrigin(0.5).setDepth(DEPTHS.ui).setScrollFactor(0);
 
     this.muteText = this.add.text(MUTE_TEXT.x, MUTE_TEXT.y, MUTE_TEXT.on, {
       fontFamily: 'Arial',
@@ -193,14 +184,50 @@ export class BattleScene extends Phaser.Scene {
       color: MUTE_TEXT.color
     }).setDepth(MUTE_TEXT.depth).setScrollFactor(0);
 
+    this.removeAudioUnlock = unlockAudioOnFirstInput(this, () => this.updateMuteText());
+
     this.aimGraphics = this.add.graphics().setDepth(DEPTHS.ui);
     this.powerBarBackground = this.add.rectangle(
-      POWER_BAR.x, POWER_BAR.y, POWER_BAR.width, POWER_BAR.height, POWER_BAR.background
+      0, 0, POWER_BAR.width, POWER_BAR.height, POWER_BAR.background
     ).setOrigin(0, 0.5).setStrokeStyle(2, POWER_BAR.border)
-      .setDepth(DEPTHS.ui).setScrollFactor(0).setVisible(false);
+      .setAlpha(POWER_BAR.alpha).setDepth(DEPTHS.ui).setVisible(false);
     this.powerBarFill = this.add.rectangle(
-      POWER_BAR.x, POWER_BAR.y, POWER_BAR.width, POWER_BAR.height, POWER_BAR.fill
-    ).setOrigin(0, 0.5).setScrollFactor(0).setScale(0, 1).setVisible(false);
+      0, 0, POWER_BAR.width, POWER_BAR.height, POWER.lowColor
+    ).setOrigin(0, 0.5).setAlpha(POWER_BAR.alpha)
+      .setDepth(DEPTHS.ui + 1).setScale(0, 1).setVisible(false);
+    this.powerPercentText = this.add.text(0, 0, '', {
+      fontFamily: 'Arial',
+      fontSize: POWER_PERCENT.fontSize,
+      color: POWER_PERCENT.color
+    }).setOrigin(0.5).setDepth(DEPTHS.ui + 1).setVisible(false);
+
+    this.turnMarker = this.add.text(0, 0, TURN_MARKER.text, {
+      fontFamily: 'Arial',
+      fontSize: TURN_MARKER.fontSize,
+      fontStyle: 'bold',
+      color: TURN_MARKER.color
+    }).setOrigin(0.5).setDepth(TURN_MARKER.depth).setVisible(false);
+    this.tweens.add({
+      targets: this.turnMarker,
+      scaleX: TURN_MARKER.pulseScale,
+      scaleY: TURN_MARKER.pulseScale,
+      duration: TURN_MARKER.pulseDurationMs,
+      ease: 'Sine.easeInOut',
+      yoyo: true,
+      repeat: -1
+    });
+
+    this.skipButton = this.add.rectangle(
+      SKIP_BUTTON.x, SKIP_BUTTON.y, SKIP_BUTTON.width, SKIP_BUTTON.height, SKIP_BUTTON.fill
+    ).setStrokeStyle(SKIP_BUTTON.borderWidth, SKIP_BUTTON.border)
+      .setInteractive({ useHandCursor: true })
+      .setDepth(SKIP_BUTTON.depth).setScrollFactor(0).setVisible(false);
+    this.skipLabel = this.add.text(SKIP_BUTTON.x, SKIP_BUTTON.y, SKIP_BUTTON.label, {
+      fontFamily: 'Arial',
+      fontSize: SKIP_BUTTON.fontSize,
+      fontStyle: 'bold',
+      color: SKIP_BUTTON.textColor
+    }).setOrigin(0.5).setDepth(SKIP_BUTTON.depth).setScrollFactor(0).setVisible(false);
 
     this.handleEnter = () => {
       if (this.phase === PHASE.END) {
@@ -210,15 +237,35 @@ export class BattleScene extends Phaser.Scene {
 
       this.endMovement();
     };
-    this.handleSpaceDown = () => this.startCharge();
-    this.handleSpaceUp = () => this.releaseShot();
+    this.handleTab = () => {
+      if (this.phase === PHASE.MOVE) {
+        this.endMovement();
+      }
+    };
+    this.handleSpaceDown = () => this.startCharge('space');
+    this.handleSpaceUp = () => this.releaseShot('space');
+    this.handlePointerDown = () => this.startCharge('pointer');
+    this.handlePointerUp = () => this.releaseShot('pointer');
     this.handleExplode = (impact) => this.onExplode(impact);
     this.handleToggleMute = () => this.toggleMute();
+    this.handleSkipOver = () => this.skipButton.setFillStyle(SKIP_BUTTON.hoverFill);
+    this.handleSkipOut = () => this.skipButton.setFillStyle(SKIP_BUTTON.fill);
+    this.handleSkipDown = () => {
+      if (this.phase === PHASE.MOVE) {
+        this.endMovement();
+      }
+    };
 
     this.keys.ENTER.on('down', this.handleEnter);
     this.spaceKey.on('down', this.handleSpaceDown);
     this.spaceKey.on('up', this.handleSpaceUp);
     this.muteKey.on('down', this.handleToggleMute);
+    this.tabKey.on('down', this.handleTab);
+    this.input.on('pointerdown', this.handlePointerDown);
+    this.input.on('pointerup', this.handlePointerUp);
+    this.skipButton.on('pointerover', this.handleSkipOver);
+    this.skipButton.on('pointerout', this.handleSkipOut);
+    this.skipButton.on('pointerdown', this.handleSkipDown);
     this.events.on('explode', this.handleExplode);
 
     this.events.once('shutdown', () => {
@@ -226,7 +273,16 @@ export class BattleScene extends Phaser.Scene {
       this.spaceKey.off('down', this.handleSpaceDown);
       this.spaceKey.off('up', this.handleSpaceUp);
       this.muteKey.off('down', this.handleToggleMute);
+      this.tabKey.off('down', this.handleTab);
+      this.input.off('pointerdown', this.handlePointerDown);
+      this.input.off('pointerup', this.handlePointerUp);
+      this.skipButton.off('pointerover', this.handleSkipOver);
+      this.skipButton.off('pointerout', this.handleSkipOut);
+      this.skipButton.off('pointerdown', this.handleSkipDown);
       this.events.off('explode', this.handleExplode);
+      this.removeAudioUnlock?.();
+      this.tweens.killTweensOf(this.turnMarker);
+      this.input.keyboard.removeCapture('TAB');
       this.combatFx?.destroy();
       this.resultButton?.off('pointerover', this.handleResultOver);
       this.resultButton?.off('pointerout', this.handleResultOut);
@@ -298,12 +354,16 @@ export class BattleScene extends Phaser.Scene {
     };
   }
 
-  getPower() {
-    if (!this.isCharging) {
-      return 0;
-    }
+  getChargeRatio() {
+    return Math.min(1, Math.max(0, this.chargeElapsed / POWER.chargeSeconds));
+  }
 
-    return Math.min(1, this.chargeElapsed / POWER_CHARGE_TIME);
+  getShotSpeed(ratio = this.getChargeRatio()) {
+    return POWER.minSpeed + (POWER.maxSpeed - POWER.minSpeed) * ratio;
+  }
+
+  getAimRatio() {
+    return this.isCharging ? this.getChargeRatio() : POWER.previewRatio;
   }
 
   clearProjectile() {
@@ -314,12 +374,21 @@ export class BattleScene extends Phaser.Scene {
   cancelCharge() {
     this.isCharging = false;
     this.chargeElapsed = 0;
+    this.chargeSource = null;
+  }
+
+  updateMuteText() {
+    const label = this.isMuted ? MUTE_TEXT.off : MUTE_TEXT.on;
+
+    if (this.muteText.text !== label) {
+      this.muteText.setText(label);
+    }
   }
 
   toggleMute() {
     this.isMuted = !this.isMuted;
     this.combatFx?.setMuted(this.isMuted);
-    this.muteText.setText(this.isMuted ? MUTE_TEXT.off : MUTE_TEXT.on);
+    this.updateMuteText();
   }
 
   endMovement() {
@@ -332,22 +401,24 @@ export class BattleScene extends Phaser.Scene {
     this.phase = PHASE.ATTACK;
   }
 
-  startCharge() {
+  startCharge(source) {
     if (!this.canAim || this.isCharging) {
       return;
     }
 
     this.isCharging = true;
+    this.chargeSource = source;
     this.chargeElapsed = 0;
   }
 
-  releaseShot() {
-    if (!this.isCharging || !this.canAim) {
+  releaseShot(source) {
+    if (!this.isCharging || this.chargeSource !== source || !this.canAim) {
       return;
     }
 
+    const ratio = this.getChargeRatio();
     const muzzle = this.getMuzzle();
-    const speed = this.getPower() * MAX_POWER_SPEED;
+    const speed = this.getShotSpeed(ratio);
 
     this.cancelCharge();
     this.hasFired = true;
@@ -390,9 +461,14 @@ export class BattleScene extends Phaser.Scene {
       this.attackRemaining = Math.max(0, this.attackRemaining - dt);
     }
 
+    if (this.isCharging) {
+      this.chargeElapsed = Math.min(POWER.chargeSeconds, this.chargeElapsed + dt);
+    }
+    if (this.isCharging && this.chargeSource === 'pointer' && !this.input.activePointer.isDown) {
+      this.releaseShot('pointer');
+    }
     if (!this.canAim && this.isCharging) {
-      this.isCharging = false;
-      this.chargeElapsed = 0;
+      this.cancelCharge();
     }
 
     this.updateFighters(delta);
@@ -471,14 +547,13 @@ export class BattleScene extends Phaser.Scene {
       this.lastPointerX = pointer.x;
       this.lastPointerY = pointer.y;
     }
-
-    if (this.isCharging) {
-      this.chargeElapsed = Math.min(POWER_CHARGE_TIME, this.chargeElapsed + dt);
-    }
   }
 
   drawAim() {
     const muzzle = this.getMuzzle();
+    const ratio = this.getAimRatio();
+    const speed = this.getShotSpeed(ratio);
+
     this.aimGraphics.lineStyle(AIM.lineWidth, AIM.color, 1);
     this.aimGraphics.lineBetween(
       muzzle.x,
@@ -486,6 +561,24 @@ export class BattleScene extends Phaser.Scene {
       muzzle.x + muzzle.directionX * AIM.lineLength,
       muzzle.y + muzzle.directionY * AIM.lineLength
     );
+
+    const points = predictTrajectory({
+      x: muzzle.x,
+      y: muzzle.y,
+      vx: muzzle.directionX * speed,
+      vy: muzzle.directionY * speed,
+      weapon: this.activeFighter.weapon,
+      wind: this.wind,
+      terrain: this.terrain,
+      count: AIM.guideCount,
+      stepSeconds: AIM.guideStepSeconds
+    });
+
+    for (const [index, point] of points.entries()) {
+      const alpha = AIM.guideAlpha - index * AIM.guideFade;
+      this.aimGraphics.fillStyle(AIM.guideColor, alpha);
+      this.aimGraphics.fillCircle(point.x, point.y, AIM.guideRadius);
+    }
   }
 
   updateProjectile(delta) {
@@ -548,6 +641,7 @@ export class BattleScene extends Phaser.Scene {
       const appliedDamage = Math.min(damage, fighter.hp);
       fighter.hp = Math.min(fighter.maxHp, fighter.hp - appliedDamage);
       fighter.alive = fighter.hp > 0;
+      fighter.flashOnHit();
       this.showFloatingText(fighter, `-${appliedDamage}`, DAMAGE_TEXT.color);
     }
   }
@@ -561,13 +655,16 @@ export class BattleScene extends Phaser.Scene {
         fontFamily: 'Arial',
         fontSize: DAMAGE_TEXT.fontSize,
         fontStyle: DAMAGE_TEXT.fontStyle,
-        color
+        color,
+        stroke: DAMAGE_TEXT.strokeColor,
+        strokeThickness: DAMAGE_TEXT.strokeWidth
       }
-    ).setOrigin(0.5).setDepth(DAMAGE_TEXT.depth);
+    ).setOrigin(0.5).setDepth(DAMAGE_TEXT.depth).setScale(0.9);
 
     this.tweens.add({
       targets: text,
       y: text.y - DAMAGE_TEXT.rise,
+      scale: 1.1,
       alpha: 0,
       duration: DAMAGE_TEXT.durationMs,
       onComplete: () => text.destroy()
@@ -696,13 +793,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   updateHud() {
-    const showPower = this.isCharging;
-
-    this.powerText.setVisible(showPower);
-    this.powerText.setText(showPower ? `Potencia: ${Math.round(this.getPower() * 100)}%` : '');
-    this.powerBarBackground.setVisible(showPower);
-    this.powerBarFill.setVisible(showPower);
-    this.powerBarFill.setScale(this.getPower(), 1);
+    this.updateTurnIndicators();
 
     const currentName = this.phase === PHASE.END
       ? (this.turns.winner?.name ?? this.activeFighter.name)
@@ -722,5 +813,49 @@ export class BattleScene extends Phaser.Scene {
       timeLeft,
       wind: this.wind
     });
+  }
+
+  updateTurnIndicators() {
+    const fighter = this.activeFighter;
+    const isActiveTurn = (this.phase === PHASE.MOVE || this.phase === PHASE.ATTACK) && fighter.alive;
+    const showPower = isActiveTurn && this.phase === PHASE.ATTACK && !this.hasFired && !this.projectile;
+    const showSkip = this.phase === PHASE.MOVE && fighter.alive;
+
+    this.turnMarker.setVisible(isActiveTurn);
+    this.skipButton.setVisible(showSkip);
+    this.skipLabel.setVisible(showSkip);
+    this.powerBarBackground.setVisible(showPower);
+    this.powerBarFill.setVisible(showPower);
+    this.powerPercentText.setVisible(showPower);
+
+    if (!isActiveTurn) {
+      return;
+    }
+
+    this.turnMarker.setPosition(fighter.x, fighter.y - TURN_MARKER.offsetY);
+
+    if (!showPower) {
+      return;
+    }
+
+    const ratio = this.getChargeRatio();
+    const barX = fighter.x - POWER_BAR.width / 2;
+    const barY = fighter.y - POWER_BAR.offsetY;
+
+    this.powerBarBackground.setPosition(barX, barY);
+    this.powerBarFill.setPosition(barX, barY).setScale(ratio, 1);
+    this.powerBarFill.setFillStyle(this.powerBarColor(ratio));
+    this.powerPercentText.setPosition(fighter.x, fighter.y - POWER_PERCENT.offsetY);
+    this.powerPercentText.setText(`${Math.round(ratio * 100)}%`);
+  }
+
+  powerBarColor(ratio) {
+    if (ratio >= POWER.highAt) {
+      return POWER.highColor;
+    }
+    if (ratio >= POWER.midAt) {
+      return POWER.midColor;
+    }
+    return POWER.lowColor;
   }
 }

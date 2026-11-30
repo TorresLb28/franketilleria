@@ -1,6 +1,6 @@
 ﻿import { SPEED_FACTOR, TURN } from '../core/constants.js';
 import { createCreatureView, setFacing } from '../ui/creatureView.js';
-import { GRAVITY, MAX_STEP_UP } from './battleConfig.js';
+import { GRAVITY, HIT_FLASH, MAX_STEP_UP } from './battleConfig.js';
 
 const WIDTH = 32;
 const HEIGHT = 96;
@@ -36,6 +36,8 @@ export class Fighter {
     this.height = HEIGHT;
     this.body = createCreatureView(scene, parts, x, y);
     this.facing = 0;
+    this.flashTween = null;
+    this.restoreFlash = null;
     this.face(facing);
   }
 
@@ -48,6 +50,45 @@ export class Fighter {
 
     this.facing = nextFacing;
     setFacing(this.body, nextFacing);
+  }
+
+  flashOnHit() {
+    this.flashTween?.remove();
+    this.restoreFlash?.();
+
+    const restores = this.body.list.map((child) => {
+      if (typeof child.setTintFill === 'function') {
+        child.setTintFill(HIT_FLASH.color);
+        return () => child.clearTint();
+      }
+      if (typeof child.setFillStyle === 'function') {
+        const fillColor = child.fillColor;
+        const fillAlpha = child.fillAlpha ?? 1;
+        child.setFillStyle(HIT_FLASH.color, fillAlpha);
+        return () => child.setFillStyle(fillColor, fillAlpha);
+      }
+      return () => {};
+    });
+
+    this.restoreFlash = () => {
+      if (!this.body?.scene) {
+        return;
+      }
+      for (const restore of restores) {
+        restore();
+      }
+      this.body.setAlpha(1);
+      this.restoreFlash = null;
+      this.flashTween = null;
+    };
+
+    this.flashTween = this.scene.tweens.add({
+      targets: this.body,
+      alpha: 0.4,
+      duration: HIT_FLASH.durationMs / 2,
+      yoyo: true,
+      onComplete: () => this.restoreFlash?.()
+    });
   }
 
   update(delta, input, terrain) {
