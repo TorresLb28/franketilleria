@@ -200,7 +200,7 @@ function drawCloudLayer(ctx, config) {
   }
 }
 
-function createLightning(scene) {
+function createLightning(scene, onLightning) {
   const overlay = scene.add.rectangle(
     WORLD_WIDTH / 2,
     WORLD_HEIGHT / 2,
@@ -218,6 +218,7 @@ function createLightning(scene) {
   function flash() {
     overlay.setAlpha(LIGHTNING.alpha);
     hideFlashTimer = scene.time.delayedCall(LIGHTNING.durationMs, () => overlay.setAlpha(0));
+    onLightning?.();
     scheduleFlash();
   }
 
@@ -238,7 +239,7 @@ function createLightning(scene) {
   };
 }
 
-export function createBackground(scene) {
+export function createBackground(scene, { onLightning } = {}) {
   createCanvasTexture(scene, TEXTURE_KEYS.sky, WORLD_WIDTH, WORLD_HEIGHT, drawSky);
   createCanvasTexture(scene, TEXTURE_KEYS.castle, WORLD_WIDTH, WORLD_HEIGHT, drawCastle);
   createCanvasTexture(scene, CLOUDS.far.key, CLOUDS.far.width, CLOUDS.far.height, (ctx) => {
@@ -276,7 +277,7 @@ export function createBackground(scene) {
     .setDepth(DEPTHS.nearClouds)
     .setAlpha(CLOUDS.near.alpha)
     .setScrollFactor(BACKGROUND_SCROLL.nearClouds);
-  const lightning = createLightning(scene);
+  const lightning = createLightning(scene, onLightning);
 
   return {
     update(deltaMs) {
