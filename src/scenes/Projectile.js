@@ -16,6 +16,32 @@ function clampToWorld(x, y) {
   };
 }
 
+export function predictTrajectory({ x, y, vx, vy, weapon, wind, terrain, count, stepSeconds }) {
+  const points = [];
+  let nextX = x;
+  let nextY = y;
+  let velocityX = vx;
+  let velocityY = vy;
+
+  for (let step = 0; step < count; step += 1) {
+    velocityY += GRAVITY * weapon.gravity * stepSeconds;
+    velocityX += wind * WIND_ACCEL * weapon.windFactor * stepSeconds;
+    nextX += velocityX * stepSeconds;
+    nextY += velocityY * stepSeconds;
+
+    if (nextX < 0 || nextX >= WORLD_WIDTH || nextY < 0 || nextY >= WORLD_HEIGHT) {
+      break;
+    }
+    if (terrain?.isSolid(nextX, nextY)) {
+      break;
+    }
+
+    points.push({ x: nextX, y: nextY });
+  }
+
+  return points;
+}
+
 export class Projectile {
   constructor(scene, { x, y, vx, vy, weapon, weaponKey = null, targets = [], owner = null }) {
     this.scene = scene;

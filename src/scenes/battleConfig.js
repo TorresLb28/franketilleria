@@ -157,18 +157,33 @@ export const DEPTHS = Object.freeze({
 export const GRAVITY = 900;
 export const MAX_STEP_UP = 8;
 
-export const MAX_POWER_SPEED = 900;
-export const POWER_CHARGE_TIME = 1.5;
+export const POWER = Object.freeze({
+  chargeSeconds: 1.5,
+  minSpeed: 180,
+  maxSpeed: 900,
+  previewRatio: 0.5,
+  lowColor: 0x5fbf6b,
+  midColor: 0xf5e663,
+  highColor: 0xff5a5a,
+  midAt: 0.5,
+  highAt: 0.8
+});
 export const WIND_ACCEL = 12;
 export const TEST_WIND = 4;
 
 export const AIM = Object.freeze({
-  lineLength: 60,
+  lineLength: 28,
   lineWidth: 3,
   speedDegreesPerSecond: 60,
   minDegrees: -10,
   maxDegrees: 85,
-  color: 0xf5e663
+  color: 0xf5e663,
+  guideCount: 4,
+  guideStepSeconds: 0.12,
+  guideRadius: 4,
+  guideColor: 0xfff3a0,
+  guideAlpha: 0.9,
+  guideFade: 0.16
 });
 
 export const PROJECTILE = Object.freeze({
@@ -189,20 +204,48 @@ export const BOUNCE = Object.freeze({
 });
 
 export const POWER_BAR = Object.freeze({
-  x: 640,
-  y: 166,
-  width: 260,
-  height: 18,
+  width: 150,
+  height: 14,
+  offsetY: 118,
   background: 0x171026,
-  fill: 0x5fbf6b,
-  border: 0xf5e663
+  border: 0xf5e663,
+  alpha: 0.95
 });
 
-export const HUD = Object.freeze({
-  centerX: 640,
-  powerY: 190,
-  color: '#ffffff',
-  smallFontSize: '18px'
+export const POWER_PERCENT = Object.freeze({
+  offsetY: 100,
+  fontSize: '14px',
+  color: '#ffffff'
+});
+
+export const TURN_MARKER = Object.freeze({
+  offsetY: 140,
+  text: '▼ Tu turno',
+  fontSize: '18px',
+  color: '#f5e663',
+  depth: DEPTHS.ui + 4,
+  pulseDurationMs: 700,
+  pulseScale: 1.08
+});
+
+export const SKIP_BUTTON = Object.freeze({
+  x: WORLD_WIDTH / 2,
+  y: 190,
+  width: 230,
+  height: 34,
+  fill: 0x2d2145,
+  hoverFill: 0x6a4f9b,
+  border: 0xf5e663,
+  borderWidth: 2,
+  textColor: '#f5e663',
+  fontSize: '18px',
+  label: 'Pasar a ataque (Tab)',
+  depth: DEPTHS.ui + 5
+});
+
+export const HIT_FLASH = Object.freeze({
+  color: 0xffffff,
+  durationMs: 110
 });
 
 export const EXPLOSION = Object.freeze({
@@ -217,8 +260,8 @@ export const FX = Object.freeze({
     orange: 'combat-fx-orange',
     yellow: 'combat-fx-yellow'
   }),
-  shakeDurationMs: 200,
-  shakeIntensity: 0.01,
+  shakeDurationMs: 180,
+  shakeIntensity: 0.015,
   depthOffset: 1,
   maxParticles: 160,
   lifespanMs: 420,
@@ -256,13 +299,15 @@ export const MUTE_TEXT = Object.freeze({
 });
 
 export const DAMAGE_TEXT = Object.freeze({
-  offsetY: 28,
+  offsetY: 150,
   rise: 34,
   durationMs: 900,
   fontSize: '26px',
   fontStyle: 'bold',
   color: '#ff6b6b',
   waterColor: '#9fd8ff',
+  strokeColor: '#14101f',
+  strokeWidth: 4,
   depth: DEPTHS.ui + 3
 });
 

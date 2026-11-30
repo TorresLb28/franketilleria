@@ -68,12 +68,12 @@ export class ControlsScene extends Phaser.Scene {
 
     createPanel(this, LAYOUT.leftPanelX, `Movimiento (${TURN.moveSeconds} s)`, [
       '← → o A D para caminar',
-      'Enter para terminar antes'
+      'Enter o Tab para terminar antes'
     ]);
 
     createPanel(this, LAYOUT.rightPanelX, `Ataque (${TURN.turnSeconds} s)`, [
       'Mouse o ↑ ↓ para apuntar',
-      'Mantén Espacio para cargar',
+      'Mantén clic o Espacio para cargar',
       'la potencia y suéltalo para disparar'
     ]);
 
