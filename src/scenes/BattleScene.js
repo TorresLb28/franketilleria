@@ -9,6 +9,7 @@ import { nextWind } from '../core/wind.js';
 import { createBackground } from './background.js';
 import {
   AIM,
+  AMBIENT,
   COLORS,
   DAMAGE_TEXT,
   DEPTHS,
@@ -135,7 +136,7 @@ export class BattleScene extends Phaser.Scene {
     this.impactResolved = false;
     this.resultShown = false;
     this.isLeaving = false;
-    this.isMuted = false;
+    this.isMuted = this.registry.get(AMBIENT.registryKey) === true;
     this.isCharging = false;
     this.chargeElapsed = 0;
     this.chargeSource = null;
@@ -168,7 +169,7 @@ export class BattleScene extends Phaser.Scene {
     this.beginTurn();
 
     this.cursors = this.input.keyboard.createCursorKeys();
-    this.keys = this.input.keyboard.addKeys('A,D,ENTER');
+    this.keys = this.input.keyboard.addKeys('A,D,ENTER,W');
     this.spaceKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
     this.muteKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.M);
     this.tabKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.TAB);
@@ -184,7 +185,10 @@ export class BattleScene extends Phaser.Scene {
       color: MUTE_TEXT.color
     }).setDepth(MUTE_TEXT.depth).setScrollFactor(0);
 
-    this.removeAudioUnlock = unlockAudioOnFirstInput(this, () => this.updateMuteText());
+    this.removeAudioUnlock = unlockAudioOnFirstInput(this, () => {
+      this.combatFx.startAmbient();
+      this.updateMuteText();
+    });
 
     this.aimGraphics = this.add.graphics().setDepth(DEPTHS.ui);
     this.powerBarBackground = this.add.rectangle(
@@ -242,6 +246,11 @@ export class BattleScene extends Phaser.Scene {
         this.endMovement();
       }
     };
+    this.handleJump = () => {
+      if (this.phase === PHASE.MOVE) {
+        this.activeFighter.jump();
+      }
+    };
     this.handleSpaceDown = () => this.startCharge('space');
     this.handleSpaceUp = () => this.releaseShot('space');
     this.handlePointerDown = () => this.startCharge('pointer');
@@ -261,6 +270,8 @@ export class BattleScene extends Phaser.Scene {
     this.spaceKey.on('up', this.handleSpaceUp);
     this.muteKey.on('down', this.handleToggleMute);
     this.tabKey.on('down', this.handleTab);
+    this.keys.W.on('down', this.handleJump);
+    this.cursors.up.on('down', this.handleJump);
     this.input.on('pointerdown', this.handlePointerDown);
     this.input.on('pointerup', this.handlePointerUp);
     this.skipButton.on('pointerover', this.handleSkipOver);
@@ -274,6 +285,8 @@ export class BattleScene extends Phaser.Scene {
       this.spaceKey.off('up', this.handleSpaceUp);
       this.muteKey.off('down', this.handleToggleMute);
       this.tabKey.off('down', this.handleTab);
+      this.keys.W.off('down', this.handleJump);
+      this.cursors.up.off('down', this.handleJump);
       this.input.off('pointerdown', this.handlePointerDown);
       this.input.off('pointerup', this.handlePointerUp);
       this.skipButton.off('pointerover', this.handleSkipOver);
@@ -611,6 +624,7 @@ export class BattleScene extends Phaser.Scene {
     this.combatFx.explode(impact);
 
     if (!impact.outOfBounds) {
+      this.terrain.carveCrater(impact.x, impact.y, impact.weapon.radius);
       this.applyDamage(impact);
     }
 
@@ -806,7 +820,8 @@ export class BattleScene extends Phaser.Scene {
       players: this.fighters.map((fighter) => ({
         name: fighter.name,
         hp: fighter.hp,
-        maxHp: fighter.maxHp
+        maxHp: fighter.maxHp,
+        weapon: fighter.weapon.name
       })),
       currentName,
       phase: PHASE_LABELS[this.phase],

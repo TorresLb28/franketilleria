@@ -2,7 +2,10 @@ import Phaser from 'phaser';
 import partsData from '../../data/parts.json';
 import { SLOTS } from '../core/constants.js';
 import { createBackground } from './background.js';
+import { AMBIENT, DEPTHS, MUTE_TEXT } from './battleConfig.js';
+import { AmbientAudio, unlockAudioOnFirstInput } from './CombatFx.js';
 import { createCreatureView, setFacing } from '../ui/creatureView.js';
+import { Terrain } from './Terrain.js';
 
 const COLORS = Object.freeze({
   title: '#f5e663',
@@ -14,7 +17,6 @@ const LAYOUT = Object.freeze({
   centerX: 640,
   titleY: 220,
   subtitleY: 300,
-  creatureY: 480,
   leftCreatureX: 320,
   rightCreatureX: 960,
   creatureScale: 2.2,
@@ -22,8 +24,8 @@ const LAYOUT = Object.freeze({
 });
 
 const ANIMATION = Object.freeze({
-  floatDistance: 14,
-  floatDuration: 1600,
+  breatheScale: 1.04,
+  idleDuration: 1100,
   secondCreatureDelay: 450,
   titleRise: 30,
   titleDuration: 900,
@@ -33,26 +35,44 @@ const ANIMATION = Object.freeze({
   shadowBlur: 0
 });
 
-function firstPartOfEachSlot(parts) {
+const SHOWCASE_PART_IDS = Object.freeze([
+  Object.freeze({
+    head: 'head_square',
+    torso: 'torso_stitched',
+    arms: 'arms_cannon',
+    legs: 'legs_plain'
+  }),
+  Object.freeze({
+    head: 'head_eye',
+    torso: 'torso_tesla',
+    arms: 'arms_grenade',
+    legs: 'legs_spring'
+  })
+]);
+
+function partsForIds(partIds) {
   return SLOTS.map((slot) => {
-    const part = parts.find((candidate) => candidate.slot === slot);
+    const id = partIds[slot];
+    const part = partsData.parts.find((candidate) => candidate.id === id);
 
     if (!part) {
-      throw new Error(`Missing part for slot: ${slot}`);
+      throw new Error(`Unknown part: ${id}`);
     }
 
     return part;
   });
 }
 
-function createShowcaseCreature(scene, parts, x, facing, delay) {
-  const view = createCreatureView(scene, parts, x, LAYOUT.creatureY, LAYOUT.creatureScale);
+function createShowcaseCreature(scene, parts, x, y, facing, delay) {
+  const view = createCreatureView(scene, parts, x, y, LAYOUT.creatureScale);
+
+  view.setDepth(DEPTHS.fighter);
   setFacing(view, facing);
 
   scene.tweens.add({
     targets: view,
-    y: LAYOUT.creatureY - ANIMATION.floatDistance,
-    duration: ANIMATION.floatDuration,
+    scaleY: LAYOUT.creatureScale * ANIMATION.breatheScale,
+    duration: ANIMATION.idleDuration,
     delay,
     ease: 'Sine.easeInOut',
     yoyo: true,
@@ -75,11 +95,21 @@ export class BootScene extends Phaser.Scene {
   }
 
   create() {
-    this.background = createBackground(this);
+    this.ambientAudio = new AmbientAudio(this);
+    this.background = createBackground(this, { onLightning: () => this.ambientAudio.thunder() });
+    this.terrain = new Terrain(this);
+    this.terrain.create();
 
-    const showcaseParts = firstPartOfEachSlot(partsData.parts);
-    createShowcaseCreature(this, showcaseParts, LAYOUT.leftCreatureX, 1, 0);
-    createShowcaseCreature(this, showcaseParts, LAYOUT.rightCreatureX, -1, ANIMATION.secondCreatureDelay);
+    for (const [index, x] of [LAYOUT.leftCreatureX, LAYOUT.rightCreatureX].entries()) {
+      createShowcaseCreature(
+        this,
+        partsForIds(SHOWCASE_PART_IDS[index]),
+        x,
+        this.terrain.surfaceY(x),
+        index === 0 ? 1 : -1,
+        index === 0 ? 0 : ANIMATION.secondCreatureDelay
+      );
+    }
 
     const title = this.add.text(LAYOUT.centerX, LAYOUT.titleY - ANIMATION.titleRise, 'FrankenTillería', {
       fontFamily: 'Arial',
@@ -127,6 +157,26 @@ export class BootScene extends Phaser.Scene {
       repeat: -1
     });
 
+    this.isMuted = this.registry.get(AMBIENT.registryKey) === true;
+    this.muteText = this.add.text(
+      MUTE_TEXT.x,
+      MUTE_TEXT.y,
+      this.isMuted ? MUTE_TEXT.off : MUTE_TEXT.on,
+      {
+        fontFamily: 'Arial',
+        fontSize: MUTE_TEXT.fontSize,
+        color: MUTE_TEXT.color
+      }
+    ).setDepth(MUTE_TEXT.depth).setScrollFactor(0);
+    this.muteKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.M);
+    this.handleToggleMute = () => {
+      this.isMuted = !this.isMuted;
+      this.ambientAudio.setMuted(this.isMuted);
+      this.muteText.setText(this.isMuted ? MUTE_TEXT.off : MUTE_TEXT.on);
+    };
+    this.muteKey.on('down', this.handleToggleMute);
+    this.removeAudioUnlock = unlockAudioOnFirstInput(this, () => this.ambientAudio.start());
+
     const startControls = () => {
       this.input.off('pointerdown', startControls);
       this.input.keyboard.off('keydown-ENTER', startControls);
@@ -139,7 +189,11 @@ export class BootScene extends Phaser.Scene {
     this.events.once('shutdown', () => {
       this.input.off('pointerdown', startControls);
       this.input.keyboard.off('keydown-ENTER', startControls);
+      this.muteKey.off('down', this.handleToggleMute);
+      this.removeAudioUnlock?.();
+      this.ambientAudio?.destroy();
       this.background?.destroy();
+      this.terrain?.destroy();
     });
   }
 

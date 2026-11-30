@@ -1,5 +1,6 @@
 import {
   COLORS,
+  CRATER,
   DEPTHS,
   TERRAIN,
   TEXTURE_KEYS,
@@ -54,6 +55,50 @@ export class Terrain {
     }
   }
 
+  carveCrater(x, y, radius) {
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(radius)) {
+      throw new Error(`Invalid crater: ${x}, ${y}, ${radius}`);
+    }
+
+    const craterRadius = Math.min(CRATER.maxRadius, radius * CRATER.radiusFactor);
+
+    if (craterRadius <= 0) {
+      return;
+    }
+
+    const left = Math.max(0, Math.floor(x - craterRadius));
+    const right = Math.min(WORLD_WIDTH - 1, Math.ceil(x + craterRadius));
+    const floorY = WATER_LEVEL - CRATER.minSoilDepth;
+    let changed = false;
+
+    for (let px = left; px <= right; px += 1) {
+      const dx = px - x;
+
+      if (Math.abs(dx) > craterRadius) {
+        continue;
+      }
+
+      const depth = Math.sqrt(craterRadius ** 2 - dx ** 2);
+      const current = this.surfaceHeights[px];
+      const next = Math.min(y + depth, floorY);
+
+      if (next <= current) {
+        continue;
+      }
+
+      for (let py = Math.ceil(current); py < Math.ceil(next) && py < WATER_LEVEL; py += 1) {
+        this.mask[py * WORLD_WIDTH + px] = 0;
+      }
+
+      this.surfaceHeights[px] = next;
+      changed = true;
+    }
+
+    if (changed) {
+      this.paintTexture();
+    }
+  }
+
   createTexture() {
     if (this.scene.textures.exists(TEXTURE_KEYS.terrain)) {
       this.scene.textures.remove(TEXTURE_KEYS.terrain);
@@ -65,6 +110,10 @@ export class Terrain {
       throw new Error(`Could not create texture: ${TEXTURE_KEYS.terrain}`);
     }
 
+    this.paintTexture();
+  }
+
+  paintTexture() {
     const context = this.texture.getContext();
     const imageData = context.createImageData(WORLD_WIDTH, WORLD_HEIGHT);
     const soil = hexToRgb(COLORS.soil);

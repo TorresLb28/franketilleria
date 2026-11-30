@@ -27,6 +27,12 @@ export const TERRAIN = Object.freeze({
   waveB: Object.freeze({ amplitude: 25, frequency: 0.011, phase: 1 })
 });
 
+export const CRATER = Object.freeze({
+  radiusFactor: 1,
+  maxRadius: 70,
+  minSoilDepth: 6
+});
+
 export const TEXTURE_KEYS = Object.freeze({
   sky: 'battle-sky',
   castle: 'battle-castle',
@@ -156,6 +162,7 @@ export const DEPTHS = Object.freeze({
 
 export const GRAVITY = 900;
 export const MAX_STEP_UP = 8;
+export const JUMP = Object.freeze({ speed: 300 });
 
 export const POWER = Object.freeze({
   chargeSeconds: 1.5,
@@ -286,6 +293,24 @@ export const AUDIO = Object.freeze({
     explosion: 0.65,
     lightning: 0.4
   })
+});
+
+export const AMBIENT = Object.freeze({
+  registryKey: 'muted',
+  masterVolume: 0.5,
+  musicVolume: 0.075,
+  thunderVolume: 0.18,
+  stepMs: 260,
+  noteDurationSeconds: 0.24,
+  attackSeconds: 0.02,
+  releaseSeconds: 0.12,
+  bassEverySteps: 4,
+  bassFrequency: 110,
+  wave: 'square',
+  bassWave: 'triangle',
+  sequence: Object.freeze([220, 261.63, 329.63, 392, 329.63, 261.63, 220, 174.61]),
+  thunderDurationSeconds: 0.9,
+  thunderFilterHz: 320
 });
 
 export const MUTE_TEXT = Object.freeze({

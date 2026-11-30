@@ -68,6 +68,7 @@ export class ControlsScene extends Phaser.Scene {
 
     createPanel(this, LAYOUT.leftPanelX, `Movimiento (${TURN.moveSeconds} s)`, [
       '← → o A D para caminar',
+      'W o ↑ para dar un salto corto',
       'Enter o Tab para terminar antes'
     ]);
 

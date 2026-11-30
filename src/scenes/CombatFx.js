@@ -1,4 +1,4 @@
-import { AUDIO, DEPTHS, FX } from './battleConfig.js';
+import { AMBIENT, AUDIO, DEPTHS, FX } from './battleConfig.js';
 
 const AUDIO_MODULES = import.meta.glob([
   '/public/assets/audio/*.mp3',
@@ -103,6 +103,124 @@ export function unlockAudioOnFirstInput(scene, onUnlock) {
   };
 }
 
+export class AmbientAudio {
+  constructor(scene) {
+    this.scene = scene;
+    this.isMuted = scene.registry.get(AMBIENT.registryKey) === true;
+    this.context = null;
+    this.master = null;
+    this.musicTimer = null;
+    this.step = 0;
+  }
+
+  start() {
+    if (this.context) {
+      return;
+    }
+
+    const AudioContextClass = window.AudioContext ?? window.webkitAudioContext;
+
+    if (!AudioContextClass) {
+      console.warn('Web Audio no disponible');
+      return;
+    }
+
+    this.context = new AudioContextClass();
+    this.master = this.context.createGain();
+    this.master.gain.value = this.isMuted ? 0 : AMBIENT.masterVolume;
+    this.master.connect(this.context.destination);
+    this.musicTimer = this.scene.time.addEvent({
+      delay: AMBIENT.stepMs,
+      loop: true,
+      callback: () => this.playStep()
+    });
+    this.context.resume?.();
+  }
+
+  playStep() {
+    if (this.isMuted || !this.context || this.context.state === 'closed') {
+      return;
+    }
+
+    const frequency = AMBIENT.sequence[this.step % AMBIENT.sequence.length];
+    this.playNote(frequency, AMBIENT.musicVolume, AMBIENT.wave);
+
+    if (this.step % AMBIENT.bassEverySteps === 0) {
+      this.playNote(AMBIENT.bassFrequency, AMBIENT.musicVolume, AMBIENT.bassWave);
+    }
+
+    this.step += 1;
+  }
+
+  playNote(frequency, volume, wave) {
+    const now = this.context.currentTime;
+    const oscillator = this.context.createOscillator();
+    const gain = this.context.createGain();
+
+    oscillator.type = wave;
+    oscillator.frequency.setValueAtTime(frequency, now);
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(volume, now + AMBIENT.attackSeconds);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + AMBIENT.noteDurationSeconds);
+
+    oscillator.connect(gain);
+    gain.connect(this.master);
+    oscillator.start(now);
+    oscillator.stop(now + AMBIENT.noteDurationSeconds + AMBIENT.releaseSeconds);
+  }
+
+  thunder() {
+    if (this.isMuted || !this.context || this.context.state === 'closed') {
+      return;
+    }
+
+    const sampleRate = this.context.sampleRate;
+    const length = Math.floor(sampleRate * AMBIENT.thunderDurationSeconds);
+    const buffer = this.context.createBuffer(1, length, sampleRate);
+    const samples = buffer.getChannelData(0);
+
+    for (let index = 0; index < length; index += 1) {
+      samples[index] = (Math.random() * 2 - 1) * (1 - index / length);
+    }
+
+    const source = this.context.createBufferSource();
+    const filter = this.context.createBiquadFilter();
+    const gain = this.context.createGain();
+    const now = this.context.currentTime;
+
+    source.buffer = buffer;
+    filter.type = 'lowpass';
+    filter.frequency.value = AMBIENT.thunderFilterHz;
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(AMBIENT.thunderVolume, now + AMBIENT.attackSeconds);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + AMBIENT.thunderDurationSeconds);
+
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.master);
+    source.start(now);
+    source.stop(now + AMBIENT.thunderDurationSeconds);
+  }
+
+  setMuted(isMuted) {
+    this.isMuted = isMuted;
+
+    if (this.master) {
+      this.master.gain.value = isMuted ? 0 : AMBIENT.masterVolume;
+    }
+
+    this.scene.registry.set(AMBIENT.registryKey, isMuted);
+  }
+
+  destroy() {
+    this.musicTimer?.remove();
+    this.musicTimer = null;
+    this.context?.close?.();
+    this.context = null;
+    this.master = null;
+  }
+}
+
 export class CombatFx {
   constructor(scene) {
     this.scene = scene;
@@ -110,6 +228,7 @@ export class CombatFx {
     this.soundIndexes = Object.fromEntries(AUDIO.keys.map((key) => [key, 0]));
     this.sounds = new Map();
     this.emitters = [];
+    this.ambient = new AmbientAudio(scene);
 
     this.createParticleTextures();
 
@@ -186,8 +305,13 @@ export class CombatFx {
     sound.play();
   }
 
+  startAmbient() {
+    this.ambient.start();
+  }
+
   setMuted(isMuted) {
     this.isMuted = isMuted;
+    this.ambient.setMuted(isMuted);
 
     if (!isMuted) {
       return;
@@ -220,6 +344,8 @@ export class CombatFx {
   }
 
   destroy() {
+    this.ambient.destroy();
+
     for (const instances of this.sounds.values()) {
       for (const sound of instances) {
         sound.stop();

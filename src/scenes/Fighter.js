@@ -1,6 +1,6 @@
 ﻿import { SPEED_FACTOR, TURN } from '../core/constants.js';
 import { createCreatureView, setFacing } from '../ui/creatureView.js';
-import { GRAVITY, HIT_FLASH, MAX_STEP_UP } from './battleConfig.js';
+import { GRAVITY, HIT_FLASH, JUMP, MAX_STEP_UP } from './battleConfig.js';
 
 const WIDTH = 32;
 const HEIGHT = 96;
@@ -30,7 +30,7 @@ export class Fighter {
     this.hp = stats.hp;
     this.alive = stats.hp > 0;
     this.vy = 0;
-    this.onGround = false;
+    this.onGround = true;
     this.moveTimeRemaining = TURN.moveSeconds;
     this.width = WIDTH;
     this.height = HEIGHT;
@@ -50,6 +50,16 @@ export class Fighter {
 
     this.facing = nextFacing;
     setFacing(this.body, nextFacing);
+  }
+
+  jump() {
+    if (!this.onGround || this.moveTimeRemaining <= 0) {
+      return false;
+    }
+
+    this.vy = -JUMP.speed;
+    this.onGround = false;
+    return true;
   }
 
   flashOnHit() {
@@ -132,8 +142,16 @@ export class Fighter {
 
     if (this.canStandAt(nextX, this.y, terrain)) {
       this.x = nextX;
-      this.y = terrain.surfaceY(this.x);
+
+      if (this.onGround) {
+        this.y = terrain.surfaceY(this.x);
+      }
+
       this.moveTimeRemaining -= moveDt;
+      return;
+    }
+
+    if (!this.onGround) {
       return;
     }
 
